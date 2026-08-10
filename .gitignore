@@ -1,0 +1,23 @@
+# Runtime data (SQLite databases, attachments)
+mvp/data/*.db
+mvp/data/*.db-shm
+mvp/data/*.db-wal
+mvp/data/attachments/
+**/data/*.db
+**/data/*.db-*
+
+# Node
+node_modules/
+npm-debug.log*
+.env
+
+# .NET (Phase 2)
+bin/
+obj/
+*.user
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.swp

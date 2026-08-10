@@ -1,0 +1,251 @@
+/* =====================================================================
+   Annual Planning Hub — Microsoft SQL Server schema (production target)
+   Phase 2 (.NET 8 + EF Core). Mirrors mvp/src/db/schema.sql.
+   Normalized design with PKs, FKs, unique constraints, indexes, and
+   optimistic concurrency via ROWVERSION. No hard deletes on key data
+   (IsDeleted + audit columns).
+   ===================================================================== */
+IF DB_ID('AnnualPlanningHub') IS NULL CREATE DATABASE AnnualPlanningHub;
+GO
+USE AnnualPlanningHub;
+GO
+
+/* ---------- Lookups ---------- */
+CREATE TABLE StatusLookup (
+  Id INT IDENTITY PRIMARY KEY, Domain NVARCHAR(60) NOT NULL, Code NVARCHAR(60) NOT NULL,
+  NameAr NVARCHAR(200) NOT NULL, NameEn NVARCHAR(200) NOT NULL, SortOrder INT NOT NULL DEFAULT 0,
+  CONSTRAINT UQ_Status UNIQUE(Domain, Code));
+
+CREATE TABLE PriorityLookup (
+  Id INT IDENTITY PRIMARY KEY, Code NVARCHAR(30) NOT NULL UNIQUE,
+  NameAr NVARCHAR(100) NOT NULL, NameEn NVARCHAR(100) NOT NULL, Weight INT NOT NULL DEFAULT 0);
+
+/* ---------- Identity & RBAC ---------- */
+CREATE TABLE Roles (
+  Id INT IDENTITY PRIMARY KEY, Code NVARCHAR(50) NOT NULL UNIQUE,
+  NameAr NVARCHAR(150) NOT NULL, NameEn NVARCHAR(150) NOT NULL, Description NVARCHAR(400),
+  IsSystem BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE Permissions (
+  Id INT IDENTITY PRIMARY KEY, Code NVARCHAR(80) NOT NULL UNIQUE,
+  NameAr NVARCHAR(200) NOT NULL, NameEn NVARCHAR(200) NOT NULL, Category NVARCHAR(60));
+
+CREATE TABLE RolePermissions (
+  RoleId INT NOT NULL FOREIGN KEY REFERENCES Roles(Id),
+  PermissionId INT NOT NULL FOREIGN KEY REFERENCES Permissions(Id),
+  CONSTRAINT PK_RolePerm PRIMARY KEY (RoleId, PermissionId));
+
+CREATE TABLE Sectors (
+  Id INT IDENTITY PRIMARY KEY, Code NVARCHAR(30) NOT NULL UNIQUE,
+  NameAr NVARCHAR(200) NOT NULL, NameEn NVARCHAR(200) NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE Departments (
+  Id INT IDENTITY PRIMARY KEY, SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  NameAr NVARCHAR(200) NOT NULL, NameEn NVARCHAR(200) NOT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE Users (
+  Id INT IDENTITY PRIMARY KEY, EmployeeId NVARCHAR(30) UNIQUE,
+  Username NVARCHAR(120) NOT NULL UNIQUE, NameAr NVARCHAR(200) NOT NULL, NameEn NVARCHAR(200) NOT NULL,
+  Email NVARCHAR(200) NOT NULL, PasswordHash NVARCHAR(300) NULL,
+  SectorId INT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  DepartmentId INT NULL FOREIGN KEY REFERENCES Departments(Id),
+  IsActive BIT NOT NULL DEFAULT 1,
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), UpdatedAt DATETIME2 NULL);
+
+CREATE TABLE UserRoles (
+  UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id),
+  RoleId INT NOT NULL FOREIGN KEY REFERENCES Roles(Id),
+  CONSTRAINT PK_UserRole PRIMARY KEY (UserId, RoleId));
+
+/* ---------- Planning cycle ---------- */
+CREATE TABLE PlanningCycles (
+  Id INT IDENTITY PRIMARY KEY, Name NVARCHAR(200) NOT NULL, Year INT NOT NULL,
+  StartDate DATE, SubmissionDeadline DATE, ReviewDeadline DATE, OffsiteDate DATE, FinalApprovalDate DATE,
+  Status NVARCHAR(40) NOT NULL DEFAULT 'DRAFT', IsDeleted BIT NOT NULL DEFAULT 0,
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL FOREIGN KEY REFERENCES Users(Id),
+  UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+CREATE TABLE PlanningCycleSectors (
+  Id INT IDENTITY PRIMARY KEY, PlanningCycleId INT NOT NULL FOREIGN KEY REFERENCES PlanningCycles(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  CONSTRAINT UQ_CycleSector UNIQUE(PlanningCycleId, SectorId));
+
+CREATE TABLE SectorPlans (
+  Id INT IDENTITY PRIMARY KEY, PlanningCycleId INT NOT NULL FOREIGN KEY REFERENCES PlanningCycles(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  Status NVARCHAR(30) NOT NULL DEFAULT 'DRAFT', CurrentRound INT NOT NULL DEFAULT 0,
+  SubmittedAt DATETIME2 NULL, SubmittedBy INT NULL, ApprovedAt DATETIME2 NULL, ApprovedBy INT NULL,
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL,
+  RowVersion ROWVERSION, CONSTRAINT UQ_SectorPlan UNIQUE(PlanningCycleId, SectorId));
+
+/* ---------- Strategy ---------- */
+CREATE TABLE StrategicPillars (
+  Id INT IDENTITY PRIMARY KEY, Code NVARCHAR(30), NameAr NVARCHAR(300) NOT NULL, NameEn NVARCHAR(300) NOT NULL,
+  Description NVARCHAR(1000), SortOrder INT NOT NULL DEFAULT 0, IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE StrategicObjectives (
+  Id INT IDENTITY PRIMARY KEY, PillarId INT NOT NULL FOREIGN KEY REFERENCES StrategicPillars(Id),
+  Code NVARCHAR(30), NameAr NVARCHAR(300) NOT NULL, NameEn NVARCHAR(300) NOT NULL,
+  Description NVARCHAR(1000), SortOrder INT NOT NULL DEFAULT 0, IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE StrategicKPIs (
+  Id INT IDENTITY PRIMARY KEY, StrategicObjectiveId INT NOT NULL FOREIGN KEY REFERENCES StrategicObjectives(Id),
+  Code NVARCHAR(30), NameAr NVARCHAR(300) NOT NULL, NameEn NVARCHAR(300) NOT NULL,
+  MeasurementUnit NVARCHAR(50), IsDeleted BIT NOT NULL DEFAULT 0);
+
+/* ---------- Planning items ---------- */
+CREATE TABLE AnnualObjectives (
+  Id INT IDENTITY PRIMARY KEY, SectorPlanId INT NOT NULL FOREIGN KEY REFERENCES SectorPlans(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id), Title NVARCHAR(400) NOT NULL, Description NVARCHAR(MAX),
+  OwnerUserId INT NULL, StrategicObjectiveId INT NULL FOREIGN KEY REFERENCES StrategicObjectives(Id),
+  StrategicKpiId INT NULL FOREIGN KEY REFERENCES StrategicKPIs(Id),
+  Baseline NVARCHAR(100), AnnualTarget NVARCHAR(100), MeasurementUnit NVARCHAR(50), DueDate DATE,
+  BusinessRationale NVARCHAR(MAX), ExpectedImpact NVARCHAR(MAX), Status NVARCHAR(30) NOT NULL DEFAULT 'DRAFT',
+  IsDeleted BIT NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL,
+  UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+CREATE TABLE Initiatives (
+  Id INT IDENTITY PRIMARY KEY, SectorPlanId INT NOT NULL FOREIGN KEY REFERENCES SectorPlans(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  AnnualObjectiveId INT NULL FOREIGN KEY REFERENCES AnnualObjectives(Id),
+  Name NVARCHAR(400) NOT NULL, Description NVARCHAR(MAX), OwnerUserId INT NULL,
+  StrategicObjectiveId INT NULL FOREIGN KEY REFERENCES StrategicObjectives(Id),
+  StrategicKpiId INT NULL FOREIGN KEY REFERENCES StrategicKPIs(Id),
+  StartDate DATE, EndDate DATE, ExpectedOutcome NVARCHAR(MAX), Kpi NVARCHAR(200), Target NVARCHAR(100),
+  BudgetEstimate DECIMAL(18,2), Priority NVARCHAR(20) NOT NULL DEFAULT 'MEDIUM',
+  Dependency NVARCHAR(400), Risk NVARCHAR(MAX), SupportRequired NVARCHAR(MAX),
+  Status NVARCHAR(30) NOT NULL DEFAULT 'DRAFT', DiscussInOffsite BIT NOT NULL DEFAULT 0,
+  IsDeleted BIT NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL,
+  UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+CREATE TABLE Challenges (
+  Id INT IDENTITY PRIMARY KEY, SectorPlanId INT NULL FOREIGN KEY REFERENCES SectorPlans(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id), Title NVARCHAR(400) NOT NULL, Description NVARCHAR(MAX),
+  AnnualObjectiveId INT NULL FOREIGN KEY REFERENCES AnnualObjectives(Id),
+  InitiativeId INT NULL FOREIGN KEY REFERENCES Initiatives(Id),
+  StrategicObjectiveId INT NULL FOREIGN KEY REFERENCES StrategicObjectives(Id),
+  Impact NVARCHAR(MAX), RootCause NVARCHAR(MAX), ProposedSolution NVARCHAR(MAX), SupportRequired NVARCHAR(MAX),
+  RequiresExecutiveDecision BIT NOT NULL DEFAULT 0, DiscussInOffsite BIT NOT NULL DEFAULT 0,
+  Status NVARCHAR(30) NOT NULL DEFAULT 'OPEN', IsDeleted BIT NOT NULL DEFAULT 0,
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL, UpdatedAt DATETIME2 NULL,
+  UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+CREATE TABLE ChallengeSectors (
+  ChallengeId INT NOT NULL FOREIGN KEY REFERENCES Challenges(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  CONSTRAINT PK_ChallengeSector PRIMARY KEY (ChallengeId, SectorId));
+
+CREATE TABLE Dependencies (
+  Id INT IDENTITY PRIMARY KEY, PlanningCycleId INT NOT NULL FOREIGN KEY REFERENCES PlanningCycles(Id),
+  RequestingSectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  SupportingSectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  InitiativeId INT NULL FOREIGN KEY REFERENCES Initiatives(Id), Description NVARCHAR(MAX) NOT NULL,
+  RequiredByDate DATE, Status NVARCHAR(20) NOT NULL DEFAULT 'PENDING', Comment NVARCHAR(MAX),
+  IsDeleted BIT NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL,
+  UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+/* ---------- Review workflow ---------- */
+CREATE TABLE ReviewRounds (
+  Id INT IDENTITY PRIMARY KEY, SectorPlanId INT NOT NULL FOREIGN KEY REFERENCES SectorPlans(Id),
+  RoundNumber INT NOT NULL, Status NVARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  OpenedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), ClosedAt DATETIME2 NULL,
+  CONSTRAINT UQ_Round UNIQUE(SectorPlanId, RoundNumber));
+
+CREATE TABLE ReviewComments (
+  Id INT IDENTITY PRIMARY KEY, ReviewRoundId INT NOT NULL FOREIGN KEY REFERENCES ReviewRounds(Id),
+  SectorPlanId INT NOT NULL FOREIGN KEY REFERENCES SectorPlans(Id),
+  EntityType NVARCHAR(40) NOT NULL, EntityId INT NOT NULL, FieldRef NVARCHAR(100),
+  Body NVARCHAR(MAX) NOT NULL, Status NVARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL, UpdatedAt DATETIME2 NULL,
+  UpdatedBy INT NULL, IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE CommentResponses (
+  Id INT IDENTITY PRIMARY KEY, ReviewCommentId INT NOT NULL FOREIGN KEY REFERENCES ReviewComments(Id),
+  Body NVARCHAR(MAX) NOT NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL);
+
+/* ---------- Escalation / executive ---------- */
+CREATE TABLE DecisionCases (
+  Id INT IDENTITY PRIMARY KEY, PlanningCycleId INT NOT NULL FOREIGN KEY REFERENCES PlanningCycles(Id),
+  SectorId INT NOT NULL FOREIGN KEY REFERENCES Sectors(Id),
+  ReviewCommentId INT NULL FOREIGN KEY REFERENCES ReviewComments(Id), EntityType NVARCHAR(40), EntityId INT,
+  Topic NVARCHAR(400) NOT NULL, SectorPosition NVARCHAR(MAX), PlanningPosition NVARCHAR(MAX),
+  SectorJustification NVARCHAR(MAX), PlanningJustification NVARCHAR(MAX), Impact NVARCHAR(MAX),
+  Recommendation NVARCHAR(MAX), Status NVARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL, UpdatedAt DATETIME2 NULL,
+  UpdatedBy INT NULL, RowVersion ROWVERSION);
+
+CREATE TABLE ExecutiveDecisions (
+  Id INT IDENTITY PRIMARY KEY, DecisionCaseId INT NOT NULL FOREIGN KEY REFERENCES DecisionCases(Id),
+  Decision NVARCHAR(40) NOT NULL, Comment NVARCHAR(MAX), DecidedBy INT NULL,
+  DecidedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+/* ---------- Offsite ---------- */
+CREATE TABLE OffsiteTopics (
+  Id INT IDENTITY PRIMARY KEY, PlanningCycleId INT NOT NULL FOREIGN KEY REFERENCES PlanningCycles(Id),
+  Topic NVARCHAR(400) NOT NULL, Background NVARCHAR(MAX),
+  StrategicObjectiveId INT NULL, SectorId INT NULL, InitiativeId INT NULL, ChallengeId INT NULL,
+  Issue NVARCHAR(MAX), Options NVARCHAR(MAX), Recommendation NVARCHAR(MAX), DiscussionNotes NVARCHAR(MAX),
+  FinalDecision NVARCHAR(MAX), ActionOwnerUserId INT NULL, DueDate DATE, Source NVARCHAR(20),
+  Status NVARCHAR(20) NOT NULL DEFAULT 'PROPOSED', CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CreatedBy INT NULL, UpdatedAt DATETIME2 NULL, RowVersion ROWVERSION);
+
+CREATE TABLE Actions (
+  Id INT IDENTITY PRIMARY KEY, OffsiteTopicId INT NULL FOREIGN KEY REFERENCES OffsiteTopics(Id),
+  Title NVARCHAR(400) NOT NULL, OwnerUserId INT NULL, DueDate DATE, Status NVARCHAR(20) NOT NULL DEFAULT 'OPEN',
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+/* ---------- Tasks / notifications / email ---------- */
+CREATE TABLE Tasks (
+  Id INT IDENTITY PRIMARY KEY, UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id), Type NVARCHAR(30) NOT NULL,
+  Title NVARCHAR(400) NOT NULL, EntityType NVARCHAR(40), EntityId INT, Priority NVARCHAR(20) NOT NULL DEFAULT 'MEDIUM',
+  DueDate DATE, Status NVARCHAR(20) NOT NULL DEFAULT 'OPEN', CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  CompletedAt DATETIME2 NULL);
+
+CREATE TABLE Notifications (
+  Id INT IDENTITY PRIMARY KEY, UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id), Type NVARCHAR(40) NOT NULL,
+  Title NVARCHAR(300) NOT NULL, Body NVARCHAR(MAX), EntityType NVARCHAR(40), EntityId INT, Link NVARCHAR(300),
+  IsRead BIT NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+CREATE TABLE NotificationRules (
+  Id INT IDENTITY PRIMARY KEY, EventKey NVARCHAR(40) NOT NULL, OffsetDays INT NULL,
+  ChannelEmail BIT NOT NULL DEFAULT 1, ChannelInApp BIT NOT NULL DEFAULT 1, IsActive BIT NOT NULL DEFAULT 1,
+  Description NVARCHAR(300));
+
+CREATE TABLE EmailQueue (
+  Id INT IDENTITY PRIMARY KEY, ToAddress NVARCHAR(200) NOT NULL, ToName NVARCHAR(200), Subject NVARCHAR(400) NOT NULL,
+  Body NVARCHAR(MAX) NOT NULL, Status NVARCHAR(20) NOT NULL DEFAULT 'PENDING', RetryCount INT NOT NULL DEFAULT 0,
+  LastAttemptAt DATETIME2 NULL, ErrorMessage NVARCHAR(500), CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+  SentAt DATETIME2 NULL);
+
+/* ---------- Attachments / audit / versions ---------- */
+CREATE TABLE Attachments (
+  Id INT IDENTITY PRIMARY KEY, EntityType NVARCHAR(40) NOT NULL, EntityId INT NOT NULL, FileName NVARCHAR(300) NOT NULL,
+  StoredPath NVARCHAR(500) NOT NULL, ContentType NVARCHAR(120), SizeBytes BIGINT, UploadedBy INT NULL,
+  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), IsDeleted BIT NOT NULL DEFAULT 0);
+
+CREATE TABLE AuditLogs (
+  Id BIGINT IDENTITY PRIMARY KEY, UserId INT NULL, Action NVARCHAR(40) NOT NULL, EntityType NVARCHAR(40), EntityId INT,
+  OldValue NVARCHAR(MAX), NewValue NVARCHAR(MAX), Ip NVARCHAR(60), CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+CREATE TABLE EntityVersions (
+  Id BIGINT IDENTITY PRIMARY KEY, EntityType NVARCHAR(40) NOT NULL, EntityId INT NOT NULL, FieldName NVARCHAR(80) NOT NULL,
+  OldValue NVARCHAR(MAX), NewValue NVARCHAR(MAX), Reason NVARCHAR(500), ChangedBy INT NULL,
+  ChangedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+CREATE TABLE ActivityTimeline (
+  Id BIGINT IDENTITY PRIMARY KEY, EntityType NVARCHAR(40) NOT NULL, EntityId INT NOT NULL, Event NVARCHAR(400) NOT NULL,
+  Detail NVARCHAR(MAX), UserId INT NULL, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME());
+
+/* ---------- Indexes ---------- */
+CREATE INDEX IX_SectorPlans_Cycle ON SectorPlans(PlanningCycleId);
+CREATE INDEX IX_AnnualObjectives_Plan ON AnnualObjectives(SectorPlanId);
+CREATE INDEX IX_Initiatives_Plan ON Initiatives(SectorPlanId);
+CREATE INDEX IX_Challenges_Sector ON Challenges(SectorId);
+CREATE INDEX IX_ReviewComments_Entity ON ReviewComments(EntityType, EntityId);
+CREATE INDEX IX_ReviewComments_Plan ON ReviewComments(SectorPlanId);
+CREATE INDEX IX_Tasks_User ON Tasks(UserId, Status);
+CREATE INDEX IX_Notifications_User ON Notifications(UserId, IsRead);
+CREATE INDEX IX_EmailQueue_Status ON EmailQueue(Status);
+CREATE INDEX IX_Audit_Entity ON AuditLogs(EntityType, EntityId);
+CREATE INDEX IX_Timeline_Entity ON ActivityTimeline(EntityType, EntityId);
+GO

@@ -1,0 +1,17 @@
+{
+  "name": "annual-planning-hub-mvp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Annual Planning Hub — runnable MVP (zero-dependency Node.js + built-in SQLite)",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node src/db/seed.js",
+    "reseed": "node src/db/seed.js --force",
+    "reset": "rm -f data/planning-hub.db data/planning-hub.db-* && node src/db/seed.js",
+    "test:e2e": "node test/e2e.js"
+  }
+}
