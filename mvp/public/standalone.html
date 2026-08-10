@@ -1,0 +1,1720 @@
+<style>
+/* =====================================================================
+   Annual Planning Hub — corporate dashboard theme (Arabic RTL)
+   Visual identity inspired by CST (cst.gov.sa): teal-to-purple gradient.
+   Motion-rich: animated gradients, staggered reveals, count-ups, ripples.
+   ===================================================================== */
+:root {
+  --brand-teal: #0f8a80;
+  --brand-teal-dark: #0a6a62;
+  --brand-purple: #7b2d8e;
+  --brand-purple-dark: #5c2069;
+  --brand-gradient: linear-gradient(120deg, #0f8a80 0%, #2a7a8c 45%, #7b2d8e 100%);
+  --brand-gradient-anim: linear-gradient(120deg, #0f8a80, #17a49a, #2a7a8c, #7b2d8e, #a6228e);
+
+  --bg: #eef2f5;
+  --surface: #ffffff;
+  --surface-2: #f6f9fa;
+  --border: #e4e8ec;
+  --text: #16242b;
+  --text-muted: #5c6d77;
+  --text-soft: #8b98a1;
+
+  --primary: var(--brand-teal);
+  --ok: #17a06a; --ok-bg: #e6f7ef;
+  --warn: #d98a00; --warn-bg: #fdf3e0;
+  --danger: #e04646; --danger-bg: #fdeaea;
+  --info: #2f74c0; --info-bg: #e8f1fb;
+  --purple-bg: #f4eaf7;
+
+  --radius: 14px; --radius-sm: 9px;
+  --shadow: 0 1px 3px rgba(20,40,50,.05), 0 6px 20px rgba(20,40,50,.05);
+  --shadow-lg: 0 12px 40px rgba(20,40,50,.16);
+  --glow-teal: 0 8px 26px rgba(15,138,128,.28);
+  --glow-purple: 0 8px 26px rgba(123,45,142,.26);
+  --sidebar-w: 252px; --header-h: 64px;
+  --font: "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, -apple-system, Arial, sans-serif;
+  --ease: cubic-bezier(.22,.61,.36,1);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font); background: var(--bg); color: var(--text);
+  direction: rtl; font-size: 14px; line-height: 1.6; -webkit-font-smoothing: antialiased;
+}
+a { color: var(--brand-purple); text-decoration: none; }
+button { font-family: inherit; cursor: pointer; }
+h1,h2,h3,h4 { margin: 0 0 .4em; font-weight: 700; color: var(--text); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #cfd8dd; border-radius: 6px; }
+::-webkit-scrollbar-thumb:hover { background: #b6c2c8; }
+
+/* ============ keyframes ============ */
+@keyframes gradientShift { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
+@keyframes reveal { from{opacity:0; transform:translateY(16px) scale(.98)} to{opacity:1; transform:none} }
+@keyframes fadeIn { from{opacity:0} to{opacity:1} }
+@keyframes floatOrb { 0%{transform:translate(0,0) scale(1)} 33%{transform:translate(30px,-40px) scale(1.1)} 66%{transform:translate(-20px,20px) scale(.95)} 100%{transform:translate(0,0) scale(1)} }
+@keyframes shimmer { 0%{transform:translateX(120%)} 100%{transform:translateX(-220%)} }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(224,70,70,.5)} 70%{box-shadow:0 0 0 8px rgba(224,70,70,0)} }
+@keyframes shake { 0%,100%{transform:rotate(0)} 20%{transform:rotate(16deg)} 40%{transform:rotate(-14deg)} 60%{transform:rotate(9deg)} 80%{transform:rotate(-5deg)} }
+@keyframes ripple { to{transform:scale(2.6); opacity:0} }
+@keyframes spin { to{transform:rotate(360deg)} }
+@keyframes popIn { from{opacity:0; transform:translateY(14px) scale(.96)} to{opacity:1; transform:none} }
+@keyframes drawDonut { from{transform:rotate(-90deg) scale(.6); opacity:0} to{transform:rotate(0) scale(1); opacity:1} }
+@keyframes slideUp { from{opacity:0; transform:translateY(20px)} to{opacity:1; transform:none} }
+
+.reveal { animation: reveal .55s var(--ease) both; }
+@media (prefers-reduced-motion: reduce){ .reveal,.stat,.card,.item{animation:none!important} *{transition:none!important} }
+
+/* ============ Login ============ */
+.login-wrap {
+  min-height: 100vh; display: grid; place-items: center; padding: 20px; position: relative; overflow: hidden;
+  background: var(--brand-gradient-anim); background-size: 300% 300%; animation: gradientShift 16s ease infinite;
+}
+.login-wrap::before, .login-wrap::after {
+  content: ""; position: absolute; border-radius: 50%; filter: blur(60px); opacity: .55; pointer-events: none;
+}
+.login-wrap::before { width: 460px; height: 460px; background: #16d0c0; top: -140px; right: -120px; animation: floatOrb 18s ease-in-out infinite; }
+.login-wrap::after { width: 420px; height: 420px; background: #c23bdc; bottom: -160px; left: -100px; animation: floatOrb 22s ease-in-out infinite reverse; }
+.login-card {
+  position: relative; z-index: 2; background: var(--surface); width: 100%; max-width: 940px; border-radius: 22px;
+  box-shadow: var(--shadow-lg); overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; animation: popIn .6s var(--ease) both;
+}
+@media (max-width: 760px){ .login-card{grid-template-columns:1fr} .login-hero{display:none} }
+.login-hero { position: relative; background: var(--brand-gradient-anim); background-size: 220% 220%; animation: gradientShift 12s ease infinite; color: #fff; padding: 50px 40px; overflow: hidden; }
+.login-hero::after { content:""; position:absolute; width:280px; height:280px; border-radius:50%; background:rgba(255,255,255,.12); bottom:-120px; right:-80px; animation: floatOrb 16s ease-in-out infinite; }
+.login-hero .logo-badge { width: 60px; height: 60px; border-radius: 16px; background: rgba(255,255,255,.18); backdrop-filter: blur(6px); display: grid; place-items: center; font-size: 28px; margin-bottom: 24px; box-shadow: 0 8px 24px rgba(0,0,0,.15); }
+.login-hero h1 { color: #fff; font-size: 26px; }
+.login-hero p { color: rgba(255,255,255,.9); font-size: 14px; }
+.login-hero ul { padding: 0; margin: 24px 0 0; list-style: none; }
+.login-hero li { padding: 7px 0; color: rgba(255,255,255,.94); font-size: 13.5px; opacity: 0; animation: slideUp .5s var(--ease) forwards; }
+.login-hero li:nth-child(1){animation-delay:.3s}.login-hero li:nth-child(2){animation-delay:.45s}.login-hero li:nth-child(3){animation-delay:.6s}.login-hero li:nth-child(4){animation-delay:.75s}
+.login-hero li::before { content: "◆"; margin-left: 9px; opacity: .75; font-size: 10px; }
+.login-form { padding: 44px 40px; }
+.login-form h2 { font-size: 21px; }
+.dev-users { margin-top: 18px; border-top: 1px dashed var(--border); padding-top: 14px; }
+.dev-users .hint { color: var(--text-muted); font-size: 12.5px; margin-bottom: 8px; }
+.dev-user-chip {
+  display: inline-flex; flex-direction: column; align-items: flex-start; border: 1px solid var(--border);
+  border-radius: 11px; padding: 8px 12px; margin: 0 0 8px 8px; background: var(--surface-2); font-size: 12px;
+  text-align: right; transition: transform .18s var(--ease), box-shadow .18s, border-color .18s;
+}
+.dev-user-chip:hover { border-color: var(--primary); background: #fff; box-shadow: var(--glow-teal); transform: translateY(-3px); }
+.dev-user-chip b { color: var(--text); font-size: 13px; }
+.dev-user-chip span { color: var(--text-soft); }
+
+/* ============ App shell ============ */
+.app { display: grid; grid-template-columns: var(--sidebar-w) 1fr; grid-template-rows: var(--header-h) 1fr; grid-template-areas: "sidebar header" "sidebar main"; min-height: 100vh; }
+.sidebar { grid-area: sidebar; background: linear-gradient(200deg, #0c2830 0%, #0e2a33 60%, #13202b 100%); color: #cdd9de; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; }
+.sidebar .brand { padding: 17px 18px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.sidebar .brand .mark { width: 40px; height: 40px; border-radius: 11px; background: var(--brand-gradient-anim); background-size: 200% 200%; animation: gradientShift 8s ease infinite; display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; box-shadow: var(--glow-teal); }
+.sidebar .brand b { color: #fff; font-size: 15px; line-height: 1.2; }
+.sidebar .brand small { color: #8fa6ae; font-size: 11px; }
+.nav { padding: 12px 10px; overflow-y: auto; flex: 1; }
+.nav a { position: relative; display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 10px; color: #cdd9de; font-size: 13.5px; margin-bottom: 3px; transition: background .18s, color .18s, transform .18s var(--ease); opacity: 0; animation: slideUp .4s var(--ease) forwards; }
+.nav a:nth-child(2){animation-delay:.03s}.nav a:nth-child(3){animation-delay:.06s}.nav a:nth-child(4){animation-delay:.09s}.nav a:nth-child(5){animation-delay:.12s}.nav a:nth-child(6){animation-delay:.15s}.nav a:nth-child(7){animation-delay:.18s}.nav a:nth-child(8){animation-delay:.21s}.nav a:nth-child(9){animation-delay:.24s}.nav a:nth-child(10){animation-delay:.27s}.nav a:nth-child(11){animation-delay:.30s}.nav a:nth-child(12){animation-delay:.33s}.nav a:nth-child(13){animation-delay:.36s}
+.nav a .ic { width: 20px; text-align: center; opacity: .9; font-size: 15px; transition: transform .18s var(--ease); }
+.nav a:hover { background: rgba(255,255,255,.07); color: #fff; transform: translateX(-4px); }
+.nav a:hover .ic { transform: scale(1.2); }
+.nav a.active { background: var(--brand-gradient); color: #fff; box-shadow: var(--glow-teal); }
+.nav a.active::before { content:""; position:absolute; right:-10px; top:50%; transform:translateY(-50%); width:4px; height:22px; border-radius:4px; background:#fff; box-shadow:0 0 10px #fff; }
+.nav .sec-label { color: #6f8891; font-size: 10.5px; padding: 12px 12px 5px; letter-spacing: .05em; }
+.sidebar .foot { padding: 13px 16px; border-top: 1px solid rgba(255,255,255,.07); font-size: 11px; color: #7f97a0; }
+
+.header { grid-area: header; background: rgba(255,255,255,.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 14px; padding: 0 22px; position: sticky; top: 0; z-index: 20; }
+.header .page-title { font-weight: 700; font-size: 16px; animation: fadeIn .5s; }
+.header .spacer { flex: 1; }
+.search-box { position: relative; }
+.search-box input { width: 250px; padding: 9px 34px 9px 12px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface-2); font-family: inherit; font-size: 13px; transition: width .28s var(--ease), box-shadow .2s, border-color .2s; }
+.search-box input:focus { outline: none; border-color: var(--primary); background: #fff; width: 300px; box-shadow: var(--glow-teal); }
+.search-box .si { position: absolute; right: 12px; top: 9px; color: var(--text-soft); }
+.search-results { position: absolute; top: 44px; right: 0; width: 320px; background: #fff; border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg); z-index: 40; max-height: 360px; overflow-y: auto; animation: popIn .22s var(--ease); }
+.search-results a { display: block; padding: 10px 14px; border-bottom: 1px solid var(--surface-2); color: var(--text); font-size: 13px; transition: background .15s, padding .15s; }
+.search-results a:hover { background: var(--surface-2); padding-right: 20px; }
+.search-results .tag { font-size: 10.5px; color: #fff; border-radius: 6px; padding: 1px 7px; margin-left: 8px; background: var(--brand-purple); }
+
+.icon-btn { position: relative; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); display: grid; place-items: center; font-size: 18px; color: var(--text-muted); transition: transform .18s var(--ease), box-shadow .18s, background .18s; }
+.icon-btn:hover { background: var(--surface-2); transform: translateY(-2px); box-shadow: var(--shadow); }
+.icon-btn.shake { animation: shake .8s var(--ease); }
+.badge-dot { position: absolute; top: -5px; left: -5px; background: var(--danger); color: #fff; font-size: 10px; min-width: 18px; height: 18px; border-radius: 10px; display: grid; place-items: center; padding: 0 4px; animation: pulse 2s infinite; }
+.user-chip { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 12px; transition: background .18s; }
+.user-chip:hover { background: var(--surface-2); }
+.avatar { width: 36px; height: 36px; border-radius: 10px; background: var(--brand-gradient-anim); background-size:200% 200%; animation: gradientShift 7s ease infinite; color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; box-shadow: var(--glow-purple); }
+.user-chip b { font-size: 13px; } .user-chip small { color: var(--text-soft); font-size: 11px; display: block; }
+
+.main { grid-area: main; padding: 24px 26px; overflow-x: hidden; }
+
+/* ============ Cards & layout ============ */
+.grid { display: grid; gap: 16px; }
+.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.cols-4 { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 1100px){ .cols-4{grid-template-columns:repeat(2,1fr)} .cols-3{grid-template-columns:repeat(2,1fr)} }
+@media (max-width: 720px){ .cols-2,.cols-3,.cols-4{grid-template-columns:1fr} }
+.card { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; overflow: hidden; transition: transform .22s var(--ease), box-shadow .22s; }
+.card::after { content:""; position:absolute; inset:0 0 auto 0; height:3px; background:var(--brand-gradient-anim); background-size:200% 100%; transform:scaleX(0); transform-origin:right; transition:transform .3s var(--ease); }
+.card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.card:hover::after { transform: scaleX(1); }
+.card .card-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.card .card-h h3 { font-size: 15px; margin: 0; }
+.card .card-h .sub { color: var(--text-soft); font-size: 12px; }
+
+.stat { position: relative; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 17px 19px; overflow: hidden; transition: transform .22s var(--ease), box-shadow .22s; }
+.stat::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 5px; background: var(--brand-gradient-anim); background-size:100% 200%; animation: gradientShift 6s ease infinite; }
+.stat:hover { transform: translateY(-4px); box-shadow: var(--glow-teal); }
+.stat:hover .ic { transform: scale(1.25) rotate(-6deg); opacity: .3; }
+.stat .k { color: var(--text-muted); font-size: 12.5px; }
+.stat .v { font-size: 30px; font-weight: 800; color: var(--text); margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat .v small { font-size: 14px; color: var(--text-soft); font-weight: 600; }
+.stat.ok .v { color: var(--ok); } .stat.ok::before{ background:linear-gradient(#17a06a,#0f8a80);}
+.stat.warn .v { color: var(--warn); } .stat.warn::before{ background:linear-gradient(#e0a800,#d98a00);}
+.stat.danger .v { color: var(--danger); } .stat.danger::before{ background:linear-gradient(#e04646,#a6228e);}
+.stat.danger { animation: pulse 2.4s 1; }
+.stat .ic { position: absolute; left: 16px; top: 16px; font-size: 24px; opacity: .16; transition: transform .25s var(--ease), opacity .25s; }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 10px; animation: slideUp .5s var(--ease); }
+.page-head h1 { font-size: 22px; margin: 0; }
+.page-head .desc { color: var(--text-muted); font-size: 13px; }
+
+/* ============ Progress ============ */
+.progress { height: 10px; border-radius: 7px; background: #e7ecef; overflow: hidden; position: relative; }
+.progress > span { display: block; height: 100%; width: 0; background: var(--brand-gradient-anim); background-size: 200% 100%; animation: gradientShift 5s ease infinite; border-radius: 7px; transition: width 1.1s var(--ease); position: relative; }
+.progress > span::after { content:""; position:absolute; inset:0; width:40%; background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent); animation: shimmer 2.4s infinite; }
+.progress.sm { height: 7px; }
+
+/* ============ Badges ============ */
+.badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 3px 11px; border-radius: 20px; white-space: nowrap; transition: transform .15s; }
+.badge:hover { transform: translateY(-1px); }
+.badge.g { background: var(--ok-bg); color: var(--ok); }
+.badge.w { background: var(--warn-bg); color: var(--warn); }
+.badge.r { background: var(--danger-bg); color: var(--danger); }
+.badge.b { background: var(--info-bg); color: var(--info); }
+.badge.p { background: var(--purple-bg); color: var(--brand-purple); }
+.badge.n { background: #eef1f3; color: var(--text-muted); }
+
+/* ============ Buttons ============ */
+.btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--text); padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; transition: transform .16s var(--ease), box-shadow .16s, background .16s, border-color .16s; }
+.btn:hover { background: var(--surface-2); transform: translateY(-2px); box-shadow: var(--shadow); }
+.btn:active { transform: translateY(0); }
+.btn.primary { background: var(--brand-teal); border-color: var(--brand-teal); color: #fff; }
+.btn.primary:hover { background: var(--brand-teal-dark); box-shadow: var(--glow-teal); }
+.btn.purple { background: var(--brand-purple); border-color: var(--brand-purple); color: #fff; }
+.btn.purple:hover { background: var(--brand-purple-dark); box-shadow: var(--glow-purple); }
+.btn.ghost { background: transparent; }
+.btn.danger { color: var(--danger); border-color: #f0c9c9; }
+.btn.danger:hover { background: var(--danger-bg); box-shadow: 0 6px 18px rgba(224,70,70,.2); }
+.btn.sm { padding: 6px 12px; font-size: 12px; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.ripple { position: absolute; border-radius: 50%; background: rgba(255,255,255,.5); transform: scale(0); animation: ripple .6s var(--ease); pointer-events: none; }
+.btn:not(.primary):not(.purple) .ripple { background: rgba(15,138,128,.25); }
+
+/* ============ Tables ============ */
+.table-wrap { overflow-x: auto; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: right; color: var(--text-muted); font-weight: 600; font-size: 12px; padding: 11px 12px; border-bottom: 2px solid var(--border); white-space: nowrap; }
+.tbl td { padding: 12px; border-bottom: 1px solid var(--surface-2); vertical-align: middle; }
+.tbl tbody tr { transition: background .15s, box-shadow .15s; }
+.tbl tbody tr:hover td { background: var(--surface-2); }
+.tbl tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.tbl .num { font-variant-numeric: tabular-nums; }
+
+/* ============ Forms ============ */
+.field { margin-bottom: 13px; }
+.field label { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-muted); margin-bottom: 5px; }
+.field input, .field select, .field textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; font-family: inherit; font-size: 13px; background: var(--surface-2); color: var(--text); transition: border-color .18s, box-shadow .18s, background .18s; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--primary); background: #fff; box-shadow: 0 0 0 3px rgba(15,138,128,.12); }
+.field textarea { min-height: 74px; resize: vertical; }
+.field.req label::after { content: " *"; color: var(--danger); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+@media (max-width: 640px){ .form-grid{grid-template-columns:1fr} }
+
+/* ============ Modal ============ */
+.modal-back { position: fixed; inset: 0; background: rgba(12,26,32,.55); backdrop-filter: blur(3px); display: grid; place-items: center; z-index: 100; padding: 20px; animation: fadeIn .18s; }
+.modal { background: #fff; border-radius: 18px; box-shadow: var(--shadow-lg); width: 100%; max-width: 680px; max-height: 90vh; display: flex; flex-direction: column; animation: popIn .3s var(--ease); }
+.modal.wide { max-width: 900px; }
+.modal .m-head { padding: 17px 22px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+.modal .m-head h3 { margin: 0; font-size: 17px; }
+.modal .m-body { padding: 20px 22px; overflow-y: auto; }
+.modal .m-foot { padding: 14px 22px; border-top: 1px solid var(--border); display: flex; justify-content: flex-start; gap: 9px; }
+.close-x { border: none; background: none; font-size: 24px; color: var(--text-soft); line-height: 1; transition: transform .18s, color .18s; }
+.close-x:hover { transform: rotate(90deg); color: var(--danger); }
+
+/* ============ Item rows ============ */
+.item { position: relative; border: 1px solid var(--border); border-radius: 12px; padding: 15px 17px; margin-bottom: 12px; background: var(--surface); transition: transform .18s var(--ease), box-shadow .18s, border-color .18s; }
+.item::before { content:""; position:absolute; inset:0 auto 0 0; width:0; background:var(--brand-gradient); border-radius:0 3px 3px 0; transition:width .2s var(--ease); }
+.item:hover { box-shadow: var(--shadow); transform: translateX(-3px); border-color: #d8dfe3; }
+.item:hover::before { width: 4px; }
+.item .it-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.item .it-head h4 { margin: 0 0 3px; font-size: 14.5px; }
+.item .meta { color: var(--text-soft); font-size: 12px; display: flex; flex-wrap: wrap; gap: 12px; margin-top: 6px; }
+.item .meta b { color: var(--text-muted); font-weight: 600; }
+
+/* ============ Comment thread ============ */
+.thread { margin-top: 12px; border-top: 1px dashed var(--border); padding-top: 12px; }
+.bubble { border-radius: 13px; padding: 10px 14px; margin-bottom: 8px; font-size: 13px; max-width: 88%; animation: slideUp .35s var(--ease) both; }
+.bubble.planning { background: var(--info-bg); }
+.bubble.sector { background: var(--ok-bg); margin-right: auto; }
+.bubble .who { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; font-weight: 600; }
+
+/* ============ Notifications ============ */
+.dropdown { position: absolute; top: 54px; left: 22px; width: 370px; background: #fff; border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); z-index: 40; overflow: hidden; animation: popIn .24s var(--ease); }
+.dropdown .dh { padding: 13px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+.dropdown .dh b { font-size: 14px; }
+.notif { padding: 12px 16px; border-bottom: 1px solid var(--surface-2); display: flex; gap: 10px; transition: background .15s, padding .15s; }
+.notif:hover { background: var(--surface-2); cursor: pointer; padding-right: 20px; }
+.notif.unread { background: #eef8f6; }
+.notif .nd { width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-top: 6px; flex-shrink: 0; box-shadow: 0 0 0 3px rgba(15,138,128,.15); }
+.notif .nd.read { background: transparent; box-shadow: none; }
+.notif .nt { font-size: 12.5px; font-weight: 600; }
+.notif .nb { font-size: 12px; color: var(--text-muted); }
+.notif .nc { font-size: 10.5px; color: var(--text-soft); margin-top: 3px; }
+
+/* ============ Timeline ============ */
+.timeline { position: relative; padding-right: 18px; }
+.timeline::before { content: ""; position: absolute; right: 5px; top: 4px; bottom: 4px; width: 2px; background: linear-gradient(var(--primary), var(--brand-purple)); }
+.tl-item { position: relative; padding: 0 0 15px; animation: slideUp .4s var(--ease) both; }
+.tl-item::before { content: ""; position: absolute; right: -18px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--primary); border: 2px solid #fff; box-shadow: 0 0 0 3px rgba(15,138,128,.15); }
+.tl-item .tt { font-size: 13px; font-weight: 600; }
+.tl-item .tm { font-size: 11px; color: var(--text-soft); }
+.tl-item .td { font-size: 12.5px; color: var(--text-muted); }
+
+/* ============ Donut ============ */
+.donut { animation: drawDonut .8s var(--ease) both; }
+
+/* ============ Misc ============ */
+.muted { color: var(--text-muted); } .soft { color: var(--text-soft); } .center { text-align: center; }
+.empty { text-align: center; color: var(--text-soft); padding: 44px 20px; animation: fadeIn .5s; }
+.empty .big { font-size: 40px; opacity: .55; margin-bottom: 8px; animation: floatOrb 6s ease-in-out infinite; display: inline-block; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.flex { display: flex; align-items: center; gap: 8px; } .wrap { flex-wrap: wrap; }
+.mt { margin-top: 14px; } .mb { margin-bottom: 14px; }
+.toast { position: fixed; bottom: 24px; left: 24px; background: #12333c; color: #fff; padding: 13px 20px; border-radius: 12px; box-shadow: var(--shadow-lg); z-index: 200; font-size: 13px; animation: popIn .28s var(--ease); }
+.toast::before { content: "✓ "; color: #4fe0c0; font-weight: 800; }
+.toast.err { background: var(--danger); } .toast.err::before { content: "⚠ "; color: #fff; }
+.spinner { width: 40px; height: 40px; margin: 60px auto; border-radius: 50%; background: conic-gradient(from 0deg, var(--brand-teal), var(--brand-purple), var(--brand-teal)); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 0); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 0); animation: spin .9s linear infinite; }
+.kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 14px; font-size: 13px; }
+.kv dt { color: var(--text-muted); } .kv dd { margin: 0; }
+
+</style>
+<div id="root"><div class="spinner"></div></div>
+<script>
+'use strict';
+/* =====================================================================
+   In-browser backend for the standalone demo build.
+   Replicates the REST API entirely client-side over an in-memory store,
+   then shims window.fetch so the UNCHANGED app.js runs with no server.
+   Data resets on reload; emails are logged (never sent).
+   ===================================================================== */
+(function () {
+  // ---------- in-memory DB ----------
+  const DB = {};
+  const SEQ = {};
+  const tbl = (t) => (DB[t] || (DB[t] = []));
+  const nowIso = () => new Date().toISOString();
+  function insert(t, row) { const id = (SEQ[t] = (SEQ[t] || 0) + 1); const r = Object.assign({ Id: id }, row); tbl(t).push(r); return id; }
+  const all = (t) => tbl(t).slice();
+  const find = (t, p) => tbl(t).find(p) || null;
+  const where = (t, p) => tbl(t).filter(p);
+  function upd(t, id, patch) { const r = find(t, (x) => x.Id === id); if (r) Object.assign(r, patch); return r; }
+
+  // ---------- RBAC catalogue ----------
+  const PERMS = {
+    'system.admin': ['إدارة النظام', 'System'], 'user.manage': ['إدارة المستخدمين', 'System'],
+    'cycle.manage': ['إدارة دورات التخطيط', 'Planning'], 'strategy.manage': ['إدارة الاستراتيجية', 'Planning'],
+    'plan.view.all': ['عرض كل الخطط', 'Planning'], 'plan.view.own': ['عرض خطة القطاع', 'Sector'],
+    'plan.edit': ['تعديل خطة القطاع', 'Sector'], 'plan.submit': ['اعتماد وإرسال الخطة', 'Sector'],
+    'review.comment': ['إضافة ملاحظات', 'Review'], 'review.resolve': ['حل الملاحظات', 'Review'],
+    'review.return': ['إعادة الخطة', 'Review'], 'plan.approve': ['اعتماد الخطة', 'Review'],
+    'escalation.manage': ['إدارة التصعيد', 'Review'], 'executive.decide': ['قرارات تنفيذية', 'Executive'],
+    'offsite.manage': ['إدارة الـOffsite', 'Planning'], 'reports.view': ['عرض التقارير', 'Reports'],
+  };
+  const ROLE_PERMS = {
+    SYSTEM_ADMIN: Object.keys(PERMS),
+    PLANNING_ADMIN: ['cycle.manage', 'strategy.manage', 'plan.view.all', 'review.comment', 'review.resolve', 'review.return', 'plan.approve', 'escalation.manage', 'offsite.manage', 'reports.view'],
+    PLANNING_REVIEWER: ['plan.view.all', 'review.comment', 'review.resolve', 'reports.view'],
+    SECTOR_OWNER: ['plan.view.own', 'plan.edit', 'plan.submit', 'reports.view'],
+    SECTOR_COORDINATOR: ['plan.view.own', 'plan.edit', 'reports.view'],
+    EXECUTIVE: ['executive.decide', 'reports.view', 'plan.view.all'],
+    VIEWER: ['reports.view', 'plan.view.own'],
+  };
+
+  // ---------- seed ----------
+  const DEFAULT_PASSWORD = 'Cst@1234';
+  function seed() {
+    const roleMeta = {
+      SYSTEM_ADMIN: 'مدير النظام', PLANNING_ADMIN: 'مدير التخطيط', PLANNING_REVIEWER: 'مراجع التخطيط',
+      SECTOR_OWNER: 'مسؤول القطاع', SECTOR_COORDINATOR: 'منسق القطاع', EXECUTIVE: 'الإدارة العليا', VIEWER: 'مشاهد',
+    };
+    const roleId = {};
+    Object.entries(roleMeta).forEach(([c, ar]) => { roleId[c] = insert('Roles', { Code: c, NameAr: ar, NameEn: c, IsSystem: 1 }); });
+    const permId = {};
+    Object.entries(PERMS).forEach(([c, m]) => { permId[c] = insert('Permissions', { Code: c, NameAr: m[0], NameEn: c, Category: m[1] }); });
+    Object.entries(ROLE_PERMS).forEach(([rc, ps]) => ps.forEach((p) => insert('RolePermissions', { RoleId: roleId[rc], PermissionId: permId[p] })));
+
+    const secDefs = [
+      ['STRAT', 'قطاع الاستراتيجية والتخطيط'], ['COMM', 'قطاع الاتصالات'], ['SPACE', 'قطاع الفضاء'],
+      ['TECH', 'قطاع التقنية والذكاء الاصطناعي'], ['CORP', 'قطاع التمكين المؤسسي'],
+    ];
+    const sectors = {};
+    secDefs.forEach(([code, ar]) => { const id = insert('Sectors', { Code: code, NameAr: ar, NameEn: code, IsDeleted: 0 }); sectors[code] = { id, code, ar }; insert('Departments', { SectorId: id, NameAr: 'إدارة عامة - ' + ar, NameEn: 'General', IsDeleted: 0 }); });
+
+    const users = {};
+    function mkUser(username, nameAr, email, sectorId, roles) {
+      const id = insert('Users', { Username: username, NameAr: nameAr, NameEn: username, Email: email, Password: DEFAULT_PASSWORD, SectorId: sectorId || null, IsActive: 1, CreatedAt: nowIso() });
+      roles.forEach((r) => insert('UserRoles', { UserId: id, RoleId: roleId[r] }));
+      users[username] = id; return id;
+    }
+    mkUser('admin', 'مدير النظام', 'admin@cst.gov.sa', null, ['SYSTEM_ADMIN']);
+    mkUser('planadmin', 'سارة التخطيط', 'planadmin@cst.gov.sa', sectors.STRAT.id, ['PLANNING_ADMIN']);
+    mkUser('reviewer', 'خالد المراجع', 'reviewer@cst.gov.sa', sectors.STRAT.id, ['PLANNING_REVIEWER']);
+    mkUser('exec', 'أحمد التنفيذي', 'exec@cst.gov.sa', null, ['EXECUTIVE']);
+    mkUser('viewer', 'نورة المشاهدة', 'viewer@cst.gov.sa', sectors.STRAT.id, ['VIEWER']);
+    Object.values(sectors).forEach((s) => {
+      mkUser('owner_' + s.code.toLowerCase(), 'مسؤول ' + s.ar, 'owner.' + s.code.toLowerCase() + '@cst.gov.sa', s.id, ['SECTOR_OWNER']);
+      mkUser('coord_' + s.code.toLowerCase(), 'منسق ' + s.ar, 'coord.' + s.code.toLowerCase() + '@cst.gov.sa', s.id, ['SECTOR_COORDINATOR']);
+    });
+
+    // strategy
+    const pillars = [['تمكين الاقتصاد الرقمي'], ['ريادة الفضاء والتقنيات الناشئة'], ['بيئة تنظيمية محفزة'], ['التميز المؤسسي']];
+    const objByP = [['رفع جاهزية البنية التحتية الرقمية', 'زيادة تبني الخدمات الرقمية'], ['تطوير القطاع الفضائي الوطني', 'دعم الابتكار في التقنيات الناشئة'], ['تحديث الأطر التنظيمية', 'تعزيز حماية المستهلك'], ['تطوير القدرات المؤسسية', 'رفع كفاءة العمليات الداخلية']];
+    const strat = [];
+    pillars.forEach((p, pi) => {
+      const pid = insert('StrategicPillars', { Code: 'SP' + (pi + 1), NameAr: p[0], NameEn: p[0], SortOrder: pi, IsDeleted: 0 });
+      objByP[pi].forEach((oAr, oi) => {
+        const oid = insert('StrategicObjectives', { PillarId: pid, Code: 'SO' + (pi + 1) + '.' + (oi + 1), NameAr: oAr, NameEn: oAr, SortOrder: oi, IsDeleted: 0 });
+        const kid = insert('StrategicKPIs', { StrategicObjectiveId: oid, Code: 'KPI' + (pi + 1) + '.' + (oi + 1), NameAr: 'مؤشر ' + oAr, NameEn: 'KPI', MeasurementUnit: '%', IsDeleted: 0 });
+        strat.push({ objectiveId: oid, kpiId: kid });
+      });
+    });
+
+    [['DEADLINE', 7, 'قبل الموعد بـ 7 أيام'], ['DEADLINE', 3, 'قبل الموعد بـ 3 أيام'], ['DEADLINE', 1, 'قبل الموعد بيوم'], ['DEADLINE', 0, 'يوم الاستحقاق'], ['DEADLINE', -1, 'بعد تجاوز الموعد'], ['COMMENT_PENDING', null, 'ملاحظة بانتظار الرد'], ['DECISION_PENDING', null, 'قرار معلّق']]
+      .forEach(([k, o, d]) => insert('NotificationRules', { EventKey: k, OffsetDays: o, ChannelEmail: 1, ChannelInApp: 1, IsActive: 1, Description: d }));
+
+    // cycle 2027
+    const iso = (d) => d.toISOString().slice(0, 10);
+    const base = new Date('2026-09-01');
+    const add = (n) => iso(new Date(base.getTime() + n * 86400000));
+    const cycleId = insert('PlanningCycles', { Name: 'التخطيط السنوي 2027', Year: 2027, StartDate: add(0), SubmissionDeadline: add(30), ReviewDeadline: add(50), OffsiteDate: add(70), FinalApprovalDate: add(85), Status: 'OPEN_SUBMISSION', IsDeleted: 0, CreatedBy: users.admin, CreatedAt: nowIso(), RowVersion: 1 });
+    const plans = {};
+    Object.values(sectors).forEach((s) => { insert('PlanningCycleSectors', { PlanningCycleId: cycleId, SectorId: s.id }); plans[s.code] = insert('SectorPlans', { PlanningCycleId: cycleId, SectorId: s.id, Status: 'DRAFT', CurrentRound: 0, CreatedAt: nowIso(), RowVersion: 1 }); });
+
+    // sample STRAT content
+    const planId = plans.STRAT, sid = sectors.STRAT.id, owner = users.owner_strat, so = strat[0];
+    const objId = insert('AnnualObjectives', { SectorPlanId: planId, SectorId: sid, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%', Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, Baseline: '75%', AnnualTarget: '85%', MeasurementUnit: '%', DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.', ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    insert('Initiatives', { SectorPlanId: planId, SectorId: sid, AnnualObjectiveId: objId, Name: 'منصة الخدمات الرقمية الموحدة', Description: 'بناء بوابة موحدة لكل الخدمات.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, StartDate: '2027-01-01', EndDate: '2027-10-31', ExpectedOutcome: 'تقليل زمن إنجاز الخدمة 40%', Kpi: 'زمن الإنجاز', Target: '3 أيام', BudgetEstimate: 2500000, Priority: 'HIGH', Dependency: 'قطاع التقنية', Risk: 'تأخر التكامل', SupportRequired: 'فريق تطوير', Status: 'DRAFT', DiscussInOffsite: 0, IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    const chId = insert('Challenges', { SectorPlanId: planId, SectorId: sid, Title: 'نقص الكوادر التقنية المتخصصة', Description: 'صعوبة استقطاب مطورين ذوي خبرة.', StrategicObjectiveId: so.objectiveId, Impact: 'تأخر تنفيذ المبادرات.', RootCause: 'منافسة سوق العمل.', ProposedSolution: 'برنامج استقطاب وتأهيل.', SupportRequired: 'دعم التمكين المؤسسي', RequiresExecutiveDecision: 1, DiscussInOffsite: 0, Status: 'OPEN', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    insert('ChallengeSectors', { ChallengeId: chId, SectorId: sid });
+    insert('ChallengeSectors', { ChallengeId: chId, SectorId: sectors.CORP.id });
+    insert('Dependencies', { PlanningCycleId: cycleId, RequestingSectorId: sid, SupportingSectorId: sectors.TECH.id, Description: 'الحاجة لفريق تطوير لمنصة الخدمات الرقمية.', RequiredByDate: '2027-02-01', Status: 'PENDING', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+  }
+
+  // ---------- helpers ----------
+  let CURRENT = null; // current user id
+  const roleCodes = (uid) => where('UserRoles', (ur) => ur.UserId === uid).map((ur) => find('Roles', (r) => r.Id === ur.RoleId).Code);
+  function permSet(uid) {
+    const s = new Set();
+    where('UserRoles', (ur) => ur.UserId === uid).forEach((ur) => {
+      where('RolePermissions', (rp) => rp.RoleId === ur.RoleId).forEach((rp) => { const p = find('Permissions', (x) => x.Id === rp.PermissionId); if (p) s.add(p.Code); });
+    });
+    return s;
+  }
+  function buildUser(uid) {
+    const u = find('Users', (x) => x.Id === uid); if (!u) return null;
+    const roles = where('UserRoles', (ur) => ur.UserId === uid).map((ur) => find('Roles', (r) => r.Id === ur.RoleId));
+    const sector = u.SectorId ? find('Sectors', (s) => s.Id === u.SectorId) : null;
+    return { id: u.Id, username: u.Username, nameAr: u.NameAr, nameEn: u.NameEn, email: u.Email, employeeId: u.EmployeeId, sectorId: u.SectorId, sector, departmentId: u.DepartmentId, roles: roles.map((r) => r.Code), roleNames: roles.map((r) => r.NameAr), permissions: [...permSet(uid)] };
+  }
+  const sectorName = (id) => { const s = find('Sectors', (x) => x.Id === id); return s ? s.NameAr : '#' + id; };
+  const err = (status, message, code) => ({ __err: true, status, body: { error: message, code: code || null } });
+  const planningTeam = () => where('Users', (u) => u.IsActive && roleCodes(u.Id).some((r) => ['PLANNING_ADMIN', 'PLANNING_REVIEWER'].includes(r)));
+  const executives = () => where('Users', (u) => u.IsActive && roleCodes(u.Id).includes('EXECUTIVE'));
+  const sectorUsers = (sid) => where('Users', (u) => u.IsActive && u.SectorId === sid);
+  const latestCycleId = () => { const cs = where('PlanningCycles', (c) => !c.IsDeleted).sort((a, b) => b.Id - a.Id); return cs.length ? cs[0].Id : null; };
+
+  // audit / timeline / versions
+  const audit = (uid, action, et, eid, oldV, newV) => insert('AuditLogs', { UserId: uid || null, Action: action, EntityType: et || null, EntityId: eid || null, OldValue: ser(oldV), NewValue: ser(newV), CreatedAt: nowIso() });
+  const timeline = (et, eid, event, detail, uid) => insert('ActivityTimeline', { EntityType: et, EntityId: eid, Event: event, Detail: detail || null, UserId: uid || null, CreatedAt: nowIso() });
+  function version(et, eid, field, oldV, newV, reason, by) { if (String(oldV == null ? '' : oldV) === String(newV == null ? '' : newV)) return; insert('EntityVersions', { EntityType: et, EntityId: eid, FieldName: field, OldValue: oldV == null ? null : String(oldV), NewValue: newV == null ? null : String(newV), Reason: reason || null, ChangedBy: by || null, ChangedAt: nowIso() }); }
+  const ser = (v) => (v == null ? null : typeof v === 'string' ? v : JSON.stringify(v));
+
+  // notifications
+  const TMPL = {
+    CYCLE_OPENED: (c) => ['فتح دورة تخطيط', 'تم فتح دورة التخطيط: ' + c.cycleName + '.'],
+    SUBMISSION: (c) => ['استلام خطة قطاع للمراجعة', 'أرسل قطاع ' + c.sectorName + ' خطته للمراجعة.'],
+    REVIEW_COMMENT: (c) => ['ملاحظة مراجعة جديدة', 'أضاف فريق التخطيط ملاحظة على: ' + c.subject + '.'],
+    RETURNED: (c) => ['إعادة الخطة للتعديل', 'أُعيدت خطة قطاع ' + c.sectorName + ' للتعديل.'],
+    RESPONSE_RECEIVED: (c) => ['رد على ملاحظة', 'رد قطاع ' + c.sectorName + ' على ملاحظة: ' + c.subject + '.'],
+    APPROVAL: (c) => ['اعتماد', 'تم اعتماد: ' + c.subject + '.'],
+    ESCALATION: (c) => ['تصعيد نقطة اختلاف', 'تم تصعيد الموضوع: ' + c.subject + '.'],
+    EXECUTIVE_DECISION: (c) => ['قرار تنفيذي', 'صدر قرار تنفيذي بخصوص: ' + c.subject + '.'],
+    OFFSITE: (c) => ['مواضيع الـOffsite', 'تمت إضافة موضوع للـOffsite: ' + c.subject + '.'],
+    FINAL_APPROVAL: (c) => ['اعتماد الخطة النهائية', 'تم اعتماد الخطة النهائية لدورة ' + c.cycleName + '.'],
+    DEADLINE_REMINDER: (c) => ['تذكير بموعد', c.subject],
+    DECISION_REQUIRED: (c) => ['قرار مطلوب', 'يوجد قرار مطلوب: ' + c.subject + '.'],
+  };
+  function emit(event, opts) {
+    const [title, body] = TMPL[event](opts.ctx || {});
+    const seen = new Set();
+    (opts.recipients || []).forEach((r) => {
+      if (!r || !r.Id || seen.has(r.Id)) return; seen.add(r.Id);
+      insert('Notifications', { UserId: r.Id, Type: event, Title: title, Body: body, EntityType: opts.entityType || null, EntityId: opts.entityId || null, Link: opts.link || null, IsRead: 0, CreatedAt: nowIso() });
+      if (opts.sendEmail !== false && r.Email) insert('EmailQueue', { ToAddress: r.Email, ToName: r.NameAr, Subject: '[Annual Planning Hub] ' + title, Body: body, Status: 'PENDING', RetryCount: 0, CreatedAt: nowIso() });
+    });
+  }
+  const mkTask = (uid, type, title, et, eid, priority) => { if (uid) insert('Tasks', { UserId: uid, Type: type, Title: title, EntityType: et || null, EntityId: eid || null, Priority: priority || 'MEDIUM', DueDate: null, Status: 'OPEN', CreatedAt: nowIso() }); };
+  function doneTasks(et, eid, type) { where('Tasks', (t) => t.Status === 'OPEN' && t.EntityType === et && t.EntityId === eid && (!type || t.Type === type)).forEach((t) => { t.Status = 'DONE'; t.CompletedAt = nowIso(); }); }
+
+  const ENTITY_LABEL = (et, eid) => { const map = { AnnualObjective: ['AnnualObjectives', 'Title'], Initiative: ['Initiatives', 'Name'], Challenge: ['Challenges', 'Title'], Dependency: ['Dependencies', 'Description'] }; const m = map[et]; if (!m) return et + '#' + eid; const row = find(m[0], (x) => x.Id === eid); return row ? row[m[1]] : et + '#' + eid; };
+
+  // entity CRUD config
+  const ENT = {
+    objectives: { table: 'AnnualObjectives', type: 'AnnualObjective', scope: 'plan', fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status'], versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'] },
+    initiatives: { table: 'Initiatives', type: 'Initiative', scope: 'plan', fields: ['AnnualObjectiveId', 'Name', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'StartDate', 'EndDate', 'ExpectedOutcome', 'Kpi', 'Target', 'BudgetEstimate', 'Priority', 'Dependency', 'Risk', 'SupportRequired', 'Status', 'DiscussInOffsite'], versioned: ['Name', 'Target', 'BudgetEstimate', 'Priority', 'EndDate', 'Status'] },
+    challenges: { table: 'Challenges', type: 'Challenge', scope: 'plan', fields: ['Title', 'Description', 'AnnualObjectiveId', 'InitiativeId', 'StrategicObjectiveId', 'Impact', 'RootCause', 'ProposedSolution', 'SupportRequired', 'RequiresExecutiveDecision', 'DiscussInOffsite', 'Status'], versioned: ['Title', 'Status', 'RequiresExecutiveDecision'] },
+    dependencies: { table: 'Dependencies', type: 'Dependency', scope: 'cycle', fields: ['PlanningCycleId', 'RequestingSectorId', 'SupportingSectorId', 'InitiativeId', 'Description', 'RequiredByDate', 'Status', 'Comment'], versioned: ['Status', 'RequiredByDate'] },
+  };
+  const pick = (data, fields) => { const o = {}; fields.forEach((f) => { if (data[f] !== undefined) o[f] = data[f]; }); return o; };
+  function assertEditable(planId, user) {
+    const plan = find('SectorPlans', (p) => p.Id === planId);
+    if (!plan) throw err(404, 'خطة القطاع غير موجودة');
+    if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن التعديل بعد إرسال الخطة (يجب إعادتها أولًا)');
+    if (!user.permissions.includes('plan.view.all') && plan.SectorId !== user.sectorId) throw err(403, 'لا تملك صلاحية التعديل على خطة قطاع آخر');
+    return plan;
+  }
+
+  // ---------- request handling ----------
+  function requireUser() { if (!CURRENT) throw err(401, 'يلزم تسجيل الدخول'); return buildUser(CURRENT); }
+  function requirePerm(user, p) { if (!user.permissions.includes(p)) throw err(403, 'لا تملك الصلاحية المطلوبة'); }
+
+  function handle(method, path, query, body) {
+    const seg = path.replace(/^\/api\//, '').split('/').filter(Boolean);
+    const user = CURRENT ? buildUser(CURRENT) : null;
+    const P = (perm) => { const u = requireUser(); requirePerm(u, perm); return u; };
+
+    // ---- auth ----
+    if (path === '/api/auth/login' && method === 'POST') {
+      const u = find('Users', (x) => x.Username === (body.username || '').trim() && x.IsActive);
+      if (!u || u.Password !== body.password) throw err(401, 'بيانات الدخول غير صحيحة');
+      CURRENT = u.Id; audit(u.Id, 'LOGIN', 'User', u.Id); return { user: buildUser(u.Id) };
+    }
+    if (path === '/api/auth/logout') { CURRENT = null; return { ok: true }; }
+    if (path === '/api/auth/me') { if (!user) throw err(401, 'غير مسجل الدخول'); return { user, authMode: 'LOCAL' }; }
+    if (path === '/api/auth/dev-users') {
+      return { users: where('Users', (u) => u.IsActive).map((u) => ({ Username: u.Username, NameAr: u.NameAr, SectorName: u.SectorId ? sectorName(u.SectorId) : null, Roles: where('UserRoles', (ur) => ur.UserId === u.Id).map((ur) => find('Roles', (r) => r.Id === ur.RoleId).NameAr).join('، ') })), password: DEFAULT_PASSWORD };
+    }
+
+    // ---- meta ----
+    if (path === '/api/meta') return { roles: all('Roles'), permissions: all('Permissions'), sectors: where('Sectors', (s) => !s.IsDeleted), authMode: 'LOCAL', emailMode: 'LOG', environment: 'Demo' };
+    if (path === '/api/sectors') return { sectors: where('Sectors', (s) => !s.IsDeleted) };
+    if (path === '/api/users/lookup') { requireUser(); return { users: where('Users', (u) => u.IsActive).map((u) => ({ Id: u.Id, NameAr: u.NameAr, SectorId: u.SectorId })) }; }
+
+    // ---- strategy ----
+    if (path === '/api/strategy') {
+      const pillars = where('StrategicPillars', (p) => !p.IsDeleted).sort(byOrder);
+      const objectives = where('StrategicObjectives', (o) => !o.IsDeleted).sort(byOrder);
+      const kpis = where('StrategicKPIs', (k) => !k.IsDeleted);
+      const tree = pillars.map((p) => Object.assign({}, p, { objectives: objectives.filter((o) => o.PillarId === p.Id).map((o) => Object.assign({}, o, { kpis: kpis.filter((k) => k.StrategicObjectiveId === o.Id) })) }));
+      return { pillars, objectives, kpis, tree };
+    }
+    if (path === '/api/strategy/pillars' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicPillars', { Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, Description: body.Description || null, SortOrder: body.SortOrder || 0, IsDeleted: 0 }); return find('StrategicPillars', (x) => x.Id === id); }
+    if (path === '/api/strategy/objectives' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicObjectives', { PillarId: body.PillarId, Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, SortOrder: body.SortOrder || 0, IsDeleted: 0 }); return find('StrategicObjectives', (x) => x.Id === id); }
+    if (path === '/api/strategy/kpis' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicKPIs', { StrategicObjectiveId: body.StrategicObjectiveId, Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, MeasurementUnit: body.MeasurementUnit || null, IsDeleted: 0 }); return find('StrategicKPIs', (x) => x.Id === id); }
+
+    // ---- cycles ----
+    if (path === '/api/cycles' && method === 'GET') return { cycles: where('PlanningCycles', (c) => !c.IsDeleted).sort((a, b) => b.Year - a.Year || b.Id - a.Id) };
+    if (path === '/api/cycles' && method === 'POST') { const u = P('cycle.manage'); if (!body.Name || !body.Year) throw err(400, 'الاسم والسنة مطلوبان'); const id = insert('PlanningCycles', { Name: body.Name, Year: Number(body.Year), StartDate: body.StartDate || null, SubmissionDeadline: body.SubmissionDeadline || null, ReviewDeadline: body.ReviewDeadline || null, OffsiteDate: body.OffsiteDate || null, FinalApprovalDate: body.FinalApprovalDate || null, Status: 'DRAFT', IsDeleted: 0, CreatedBy: u.id, CreatedAt: nowIso(), RowVersion: 1 }); audit(u.id, 'CREATE', 'PlanningCycle', id); return find('PlanningCycles', (x) => x.Id === id); }
+    if (seg[0] === 'cycles' && seg[1] && seg[2] === undefined && method === 'GET') {
+      const id = Number(seg[1]); const cycle = find('PlanningCycles', (c) => c.Id === id && !c.IsDeleted); if (!cycle) throw err(404, 'دورة التخطيط غير موجودة');
+      const sectors = where('SectorPlans', (sp) => sp.PlanningCycleId === id).map((sp) => { const s = find('Sectors', (x) => x.Id === sp.SectorId); return { PlanId: sp.Id, Status: sp.Status, CurrentRound: sp.CurrentRound, SubmittedAt: sp.SubmittedAt, ApprovedAt: sp.ApprovedAt, SectorId: s.Id, Code: s.Code, NameAr: s.NameAr, NameEn: s.NameEn }; }).sort((a, b) => a.SectorId - b.SectorId);
+      return { cycle, sectors };
+    }
+    if (seg[0] === 'cycles' && seg[2] === 'sectors' && method === 'POST') { const u = P('cycle.manage'); const cycleId = Number(seg[1]); (body.sectorIds || []).forEach((sid) => { if (find('PlanningCycleSectors', (x) => x.PlanningCycleId === cycleId && x.SectorId === sid)) return; insert('PlanningCycleSectors', { PlanningCycleId: cycleId, SectorId: sid }); insert('SectorPlans', { PlanningCycleId: cycleId, SectorId: sid, Status: 'DRAFT', CurrentRound: 0, CreatedAt: nowIso(), RowVersion: 1 }); }); return { ok: true }; }
+    if (seg[0] === 'cycles' && seg[2] === 'status' && method === 'POST') {
+      const u = P('cycle.manage'); const id = Number(seg[1]); const CS = ['DRAFT', 'OPEN_SUBMISSION', 'UNDER_REVIEW', 'RESOLUTION', 'EXECUTIVE_REVIEW', 'OFFSITE', 'FINAL_APPROVAL', 'CLOSED'];
+      if (!CS.includes(body.status)) throw err(400, 'حالة غير صحيحة'); const cycle = find('PlanningCycles', (c) => c.Id === id); if (!cycle) throw err(404, 'الدورة غير موجودة');
+      if (body.status === 'CLOSED') { const pend = where('DecisionCases', (d) => d.PlanningCycleId === id && d.Status === 'ESCALATED').length; if (pend) throw err(422, 'لا يمكن إغلاق الدورة وبها ' + pend + ' قرار معلّق'); }
+      const old = cycle.Status; cycle.Status = body.status; cycle.RowVersion = (cycle.RowVersion || 1) + 1; audit(u.id, 'CYCLE_STATUS', 'PlanningCycle', id, old, body.status);
+      if (body.status === 'OPEN_SUBMISSION') emit('CYCLE_OPENED', { recipients: where('Users', (x) => x.IsActive && where('SectorPlans', (sp) => sp.PlanningCycleId === id).some((sp) => sp.SectorId === x.SectorId)), entityType: 'PlanningCycle', entityId: id, ctx: { cycleName: cycle.Name }, link: '/#/plan' });
+      if (body.status === 'FINAL_APPROVAL') emit('FINAL_APPROVAL', { recipients: where('Users', (x) => x.IsActive), entityType: 'PlanningCycle', entityId: id, ctx: { cycleName: cycle.Name }, link: '/#/' });
+      return cycle;
+    }
+
+    // ---- sector plan workspace ----
+    if (seg[0] === 'plans' && seg[1] && seg[2] === undefined && method === 'GET') {
+      const id = Number(seg[1]); const plan = find('SectorPlans', (p) => p.Id === id); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
+      if (!user) throw err(401, 'غير مسجل'); assertView(user, plan);
+      const s = find('Sectors', (x) => x.Id === plan.SectorId); const c = find('PlanningCycles', (x) => x.Id === plan.PlanningCycleId);
+      const full = Object.assign({}, plan, { SectorName: s.NameAr, SectorCode: s.Code, CycleName: c.Name, SubmissionDeadline: c.SubmissionDeadline });
+      const objectives = where('AnnualObjectives', (o) => o.SectorPlanId === id && !o.IsDeleted).sort((a, b) => b.Id - a.Id);
+      const initiatives = where('Initiatives', (o) => o.SectorPlanId === id && !o.IsDeleted).sort((a, b) => b.Id - a.Id);
+      const challenges = where('Challenges', (o) => o.SectorPlanId === id && !o.IsDeleted).sort((a, b) => b.Id - a.Id);
+      const comments = where('ReviewComments', (rc) => rc.SectorPlanId === id && !rc.IsDeleted);
+      const openComments = comments.filter((x) => ['OPEN', 'DISPUTED', 'ESCALATED'].includes(x.Status)).length;
+      const total = objectives.length + initiatives.length + challenges.length;
+      let incomplete = 0; objectives.forEach((o) => { if (!o.AnnualTarget || !o.StrategicObjectiveId) incomplete++; }); initiatives.forEach((i) => { if (!i.Target || !i.StartDate) incomplete++; });
+      const withNotes = new Set(comments.map((x) => x.EntityType + '#' + x.EntityId));
+      return { plan: full, stats: { objectives: objectives.length, initiatives: initiatives.length, challenges: challenges.length, openComments, alignedObjectives: objectives.filter((o) => o.StrategicObjectiveId).length, totalItems: total, itemsWithNotes: withNotes.size, completion: total ? Math.round(((total - incomplete) / total) * 100) : 0, editable: ['DRAFT', 'RETURNED'].includes(plan.Status) }, objectives, initiatives, challenges };
+    }
+    if (seg[0] === 'plans' && seg[2] && method === 'POST') return planAction(seg[2], Number(seg[1]), body, user, P);
+
+    // ---- entities CRUD ----
+    if (ENT[seg[0]] && seg[1] === undefined && method === 'GET') return { items: listEntity(seg[0], query) };
+    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'GET') return getEntity(seg[0], Number(seg[1]));
+    if (ENT[seg[0]] && seg[1] === undefined && method === 'POST') { const u = P('plan.edit'); return createEntity(seg[0], body, u); }
+    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'PUT') { const u = P('plan.edit'); return updateEntity(seg[0], Number(seg[1]), body, u); }
+    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'DELETE') { const u = P('plan.edit'); return deleteEntity(seg[0], Number(seg[1]), u); }
+    if ((seg[0] === 'initiatives' || seg[0] === 'challenges') && seg[2] === 'offsite-flag' && method === 'POST') { const u = P('offsite.manage'); const c = ENT[seg[0]]; const flag = body.flag ? 1 : 0; upd(c.table, Number(seg[1]), { DiscussInOffsite: flag }); timeline(c.type, Number(seg[1]), flag ? 'تحديد للمناقشة في الـOffsite' : 'إلغاء التحديد', null, u.id); return { ok: true, flag }; }
+
+    // ---- comments ----
+    if (path === '/api/comments' && method === 'GET') {
+      let cs = where('ReviewComments', (rc) => !rc.IsDeleted);
+      if (query.planId) cs = cs.filter((x) => x.SectorPlanId === Number(query.planId));
+      if (query.entityType) cs = cs.filter((x) => x.EntityType === query.entityType);
+      if (query.entityId) cs = cs.filter((x) => x.EntityId === Number(query.entityId));
+      cs = cs.sort((a, b) => a.Id - b.Id).map((c) => Object.assign({}, c, { AuthorName: uname(c.CreatedBy), responses: where('CommentResponses', (r) => r.ReviewCommentId === c.Id).sort((a, b) => a.Id - b.Id).map((r) => Object.assign({}, r, { AuthorName: uname(r.CreatedBy) })) }));
+      return { comments: cs };
+    }
+    if (path === '/api/comments' && method === 'POST') { const u = P('review.comment'); if (!body.planId || !body.entityType || !body.entityId || !body.body) throw err(400, 'بيانات الملاحظة ناقصة'); return addComment(body, u); }
+    if (seg[0] === 'comments' && seg[2] === 'respond' && method === 'POST') { const u = P('plan.edit'); if (!body.body) throw err(400, 'أدخل نص الرد'); return respondComment(Number(seg[1]), body.body, u); }
+    if (seg[0] === 'comments' && seg[2] === 'status' && method === 'POST') { const u = P('review.resolve'); return setCommentStatus(Number(seg[1]), body.status, u); }
+    if (seg[0] === 'comments' && seg[2] === 'escalate' && method === 'POST') { const u = P('escalation.manage'); return escalate(Number(seg[1]), body, u); }
+    if (path === '/api/comments-summary') {
+      const cid = query.cycleId ? Number(query.cycleId) : null;
+      let cs = where('ReviewComments', (rc) => !rc.IsDeleted);
+      if (cid) cs = cs.filter((rc) => { const sp = find('SectorPlans', (x) => x.Id === rc.SectorPlanId); return sp && sp.PlanningCycleId === cid; });
+      const by = {}; cs.forEach((c) => { by[c.Status] = (by[c.Status] || 0) + 1; });
+      return { total: cs.length, resolved: by.RESOLVED || 0, pendingSectorResponse: by.OPEN || 0, pendingPlanningReview: by.RESPONDED || 0, disputed: by.DISPUTED || 0, escalated: by.ESCALATED || 0 };
+    }
+
+    // ---- decisions ----
+    if (path === '/api/decisions' && method === 'GET') return { decisions: where('DecisionCases', () => true).map((d) => Object.assign({}, d, { SectorName: sectorName(d.SectorId) })).sort((a, b) => (a.Status === 'ESCALATED' ? 0 : 1) - (b.Status === 'ESCALATED' ? 0 : 1) || b.Id - a.Id) };
+    if (seg[0] === 'decisions' && seg[1] && seg[2] === undefined && method === 'GET') { const id = Number(seg[1]); const dc = find('DecisionCases', (x) => x.Id === id); if (!dc) throw err(404, 'الحالة غير موجودة'); return { decisionCase: Object.assign({}, dc, { SectorName: sectorName(dc.SectorId) }), decisions: where('ExecutiveDecisions', (e) => e.DecisionCaseId === id).map((e) => Object.assign({}, e, { DecidedByName: uname(e.DecidedBy) })), timeline: getTimeline('DecisionCase', id) }; }
+    if (seg[0] === 'decisions' && seg[2] === 'decide' && method === 'POST') { const u = P('executive.decide'); return decide(Number(seg[1]), body, u); }
+    if (path === '/api/exec/summary') {
+      const u = P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId();
+      const plans = where('SectorPlans', (sp) => sp.PlanningCycleId === cid); const by = {}; plans.forEach((p) => { by[p.Status] = (by[p.Status] || 0) + 1; });
+      const cards = where('DecisionCases', (d) => d.PlanningCycleId === cid && d.Status === 'ESCALATED').map((d) => ({ Id: d.Id, Topic: d.Topic, SectorPosition: d.SectorPosition, PlanningPosition: d.PlanningPosition, Recommendation: d.Recommendation, Impact: d.Impact, SectorName: sectorName(d.SectorId) }));
+      return { cycleId: cid, overallCompletion: plans.length ? Math.round(((by.APPROVED || 0) / plans.length) * 100) : 0, sectorsApproved: by.APPROVED || 0, sectorsUnderReview: (by.SUBMITTED || 0) + (by.UNDER_REVIEW || 0), decisionsRequired: cards.length, cards };
+    }
+
+    // ---- dashboards ----
+    if (path === '/api/dashboard/planning') return dashPlanning(P, query);
+    if (path === '/api/dashboard/alignment') return dashAlignment(P, query);
+
+    // ---- offsite ----
+    if (path === '/api/offsite' && method === 'GET') { P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId(); return offsiteView(cid); }
+    if (path === '/api/offsite' && method === 'POST') { const u = P('offsite.manage'); if (!body.PlanningCycleId || !body.Topic) throw err(400, 'الدورة والموضوع مطلوبان'); const id = insert('OffsiteTopics', { PlanningCycleId: Number(body.PlanningCycleId), Topic: body.Topic, Background: body.Background || null, StrategicObjectiveId: body.StrategicObjectiveId || null, SectorId: body.SectorId || null, InitiativeId: body.InitiativeId || null, ChallengeId: body.ChallengeId || null, Issue: body.Issue || null, Options: body.Options || null, Recommendation: body.Recommendation || null, Source: body.Source || 'MANUAL', Status: 'PROPOSED', CreatedBy: u.id, CreatedAt: nowIso(), RowVersion: 1 }); emit('OFFSITE', { recipients: executives(), entityType: 'OffsiteTopic', entityId: id, ctx: { subject: body.Topic }, link: '/#/offsite' }); return find('OffsiteTopics', (x) => x.Id === id); }
+    if (path === '/api/offsite/collect' && method === 'POST') {
+      const u = P('offsite.manage'); const cid = Number(body.cycleId || latestCycleId()); let created = 0;
+      where('Initiatives', (i) => !i.IsDeleted && i.DiscussInOffsite && spInCycle(i.SectorPlanId, cid)).forEach((i) => { if (find('OffsiteTopics', (t) => t.PlanningCycleId === cid && t.InitiativeId === i.Id)) return; insert('OffsiteTopics', { PlanningCycleId: cid, Topic: 'مبادرة: ' + i.Name, Background: i.Description, InitiativeId: i.Id, SectorId: i.SectorId, StrategicObjectiveId: i.StrategicObjectiveId, Source: 'INITIATIVE', Status: 'PROPOSED', CreatedBy: u.id, CreatedAt: nowIso(), RowVersion: 1 }); created++; });
+      where('Challenges', (c) => !c.IsDeleted && c.DiscussInOffsite && spInCycle(c.SectorPlanId, cid)).forEach((c) => { if (find('OffsiteTopics', (t) => t.PlanningCycleId === cid && t.ChallengeId === c.Id)) return; insert('OffsiteTopics', { PlanningCycleId: cid, Topic: 'تحدٍّ: ' + c.Title, Background: c.Description, ChallengeId: c.Id, SectorId: c.SectorId, StrategicObjectiveId: c.StrategicObjectiveId, Issue: c.Impact, Recommendation: c.ProposedSolution, Source: 'CHALLENGE', Status: 'PROPOSED', CreatedBy: u.id, CreatedAt: nowIso(), RowVersion: 1 }); created++; });
+      return { created };
+    }
+    if (seg[0] === 'offsite' && seg[1] && method === 'POST') { const u = P('offsite.manage'); const id = Number(seg[1]); const t = find('OffsiteTopics', (x) => x.Id === id); if (!t) throw err(404, 'الموضوع غير موجود'); Object.assign(t, { DiscussionNotes: body.DiscussionNotes != null ? body.DiscussionNotes : t.DiscussionNotes, FinalDecision: body.FinalDecision != null ? body.FinalDecision : t.FinalDecision, ActionOwnerUserId: body.ActionOwnerUserId != null ? body.ActionOwnerUserId : t.ActionOwnerUserId, DueDate: body.DueDate != null ? body.DueDate : t.DueDate, Status: body.Status != null ? body.Status : t.Status, RowVersion: (t.RowVersion || 1) + 1 }); if (body.FinalDecision && body.createAction) insert('Actions', { OffsiteTopicId: id, Title: body.FinalDecision, OwnerUserId: body.ActionOwnerUserId || null, DueDate: body.DueDate || null, Status: 'OPEN', CreatedAt: nowIso() }); timeline('OffsiteTopic', id, 'تحديث موضوع الـOffsite', body.FinalDecision || null, u.id); return t; }
+
+    // ---- my tasks / notifications ----
+    if (path === '/api/my/tasks') { const u = requireUser(); const order = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }; return { tasks: where('Tasks', (t) => t.UserId === u.id && t.Status === 'OPEN').sort((a, b) => order[a.Priority] - order[b.Priority]) }; }
+    if (seg[0] === 'my' && seg[1] === 'tasks' && seg[3] === 'done' && method === 'POST') { const u = requireUser(); const t = find('Tasks', (x) => x.Id === Number(seg[2]) && x.UserId === u.id); if (t) { t.Status = 'DONE'; t.CompletedAt = nowIso(); } return { ok: true }; }
+    if (path === '/api/my/notifications') { const u = requireUser(); const ns = where('Notifications', (n) => n.UserId === u.id).sort((a, b) => b.Id - a.Id).slice(0, 50); return { notifications: ns, unread: where('Notifications', (n) => n.UserId === u.id && !n.IsRead).length }; }
+    if (seg[0] === 'my' && seg[1] === 'notifications' && seg[3] === 'read' && method === 'POST') { const u = requireUser(); const n = find('Notifications', (x) => x.Id === Number(seg[2]) && x.UserId === u.id); if (n) n.IsRead = 1; return { ok: true }; }
+    if (path === '/api/my/notifications/read-all' && method === 'POST') { const u = requireUser(); where('Notifications', (n) => n.UserId === u.id).forEach((n) => { n.IsRead = 1; }); return { ok: true }; }
+
+    // ---- timeline/versions/audit ----
+    if (path === '/api/timeline') return { timeline: getTimeline(query.entityType, Number(query.entityId)) };
+    if (path === '/api/versions') return { versions: where('EntityVersions', (v) => v.EntityType === query.entityType && v.EntityId === Number(query.entityId)).sort((a, b) => a.Id - b.Id).map((v) => Object.assign({}, v, { ChangedByName: uname(v.ChangedBy) })) };
+    if (path === '/api/audit') { P('system.admin'); return { logs: where('AuditLogs', () => true).sort((a, b) => b.Id - a.Id).slice(0, 200).map((a) => Object.assign({}, a, { UserName: uname(a.UserId) })) }; }
+
+    // ---- search ----
+    if (path === '/api/search') {
+      const q = (query.q || '').trim(); if (q.length < 1) return { results: [] }; const like = (s) => (s || '').includes(q); const out = [];
+      where('AnnualObjectives', (o) => !o.IsDeleted && like(o.Title)).slice(0, 10).forEach((o) => out.push({ type: 'objective', id: o.Id, label: o.Title, sectorId: o.SectorId }));
+      where('Initiatives', (o) => !o.IsDeleted && like(o.Name)).slice(0, 10).forEach((o) => out.push({ type: 'initiative', id: o.Id, label: o.Name, sectorId: o.SectorId }));
+      where('Challenges', (o) => !o.IsDeleted && like(o.Title)).slice(0, 10).forEach((o) => out.push({ type: 'challenge', id: o.Id, label: o.Title, sectorId: o.SectorId }));
+      where('DecisionCases', (o) => like(o.Topic)).slice(0, 10).forEach((o) => out.push({ type: 'decision', id: o.Id, label: o.Topic }));
+      where('StrategicObjectives', (o) => !o.IsDeleted && like(o.NameAr)).slice(0, 10).forEach((o) => out.push({ type: 'strategy', id: o.Id, label: o.NameAr }));
+      return { results: out };
+    }
+
+    // ---- export ----
+    if (path === '/api/export/offsite') { P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId(); const cyc = find('PlanningCycles', (c) => c.Id === cid); return { generatedAt: nowIso(), executiveSummary: { cycle: cyc && cyc.Name, sectors: where('SectorPlans', (sp) => sp.PlanningCycleId === cid).length, approved: where('SectorPlans', (sp) => sp.PlanningCycleId === cid && sp.Status === 'APPROVED').length }, strategicAlignment: where('StrategicObjectives', (o) => !o.IsDeleted).map((o) => ({ NameAr: o.NameAr })), sectorPlans: where('SectorPlans', (sp) => sp.PlanningCycleId === cid).map((sp) => ({ Sector: sectorName(sp.SectorId), Status: sp.Status })), majorInitiatives: where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && ['HIGH', 'CRITICAL'].includes(i.Priority)).map((i) => ({ Name: i.Name, Priority: i.Priority, BudgetEstimate: i.BudgetEstimate })), challenges: where('Challenges', (c) => !c.IsDeleted && spInCycle(c.SectorPlanId, cid)).map((c) => ({ Title: c.Title, Impact: c.Impact })), dependencies: where('Dependencies', (d) => d.PlanningCycleId === cid && !d.IsDeleted).map((d) => ({ Description: d.Description, Status: d.Status })), decisionsRequired: where('DecisionCases', (d) => d.PlanningCycleId === cid).map((d) => ({ Topic: d.Topic, Status: d.Status })), offsiteDiscussions: where('OffsiteTopics', (o) => o.PlanningCycleId === cid).map((o) => ({ Topic: o.Topic, FinalDecision: o.FinalDecision })) }; }
+
+    // ---- admin ----
+    if (path === '/api/admin/users') { P('user.manage'); return { users: all('Users').map((u) => ({ Id: u.Id, Username: u.Username, NameAr: u.NameAr, Email: u.Email, IsActive: u.IsActive, SectorName: u.SectorId ? sectorName(u.SectorId) : null, Roles: where('UserRoles', (ur) => ur.UserId === u.Id).map((ur) => find('Roles', (r) => r.Id === ur.RoleId).NameAr).join('، ') })) }; }
+    if (path === '/api/admin/emails') { P('system.admin'); return { emails: where('EmailQueue', () => true).sort((a, b) => b.Id - a.Id).slice(0, 100) }; }
+    if (path === '/api/admin/reminders/run' && method === 'POST') { P('system.admin'); return { summary: runReminders() }; }
+    if (path === '/api/admin/emails/flush' && method === 'POST') { P('system.admin'); where('EmailQueue', (e) => e.Status === 'PENDING').forEach((e) => { e.Status = 'SENT'; e.SentAt = nowIso(); }); return { ok: true }; }
+
+    throw err(404, 'المسار غير موجود');
+  }
+
+  // ---------- workflow ----------
+  function planAction(action, planId, body, user, P) {
+    const plan = find('SectorPlans', (p) => p.Id === planId); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
+    if (action === 'submit') { requirePerm(P('plan.submit'), 'plan.submit');
+      if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن إرسال الخطة إلا وهي مسودة أو مُعادة');
+      if (where('AnnualObjectives', (o) => o.SectorPlanId === planId && !o.IsDeleted).length === 0) throw err(422, 'لا يمكن إرسال خطة بدون أهداف سنوية');
+      const round = plan.CurrentRound + 1; Object.assign(plan, { Status: 'SUBMITTED', CurrentRound: round, SubmittedAt: nowIso(), SubmittedBy: user.id, RowVersion: (plan.RowVersion || 1) + 1 });
+      insert('ReviewRounds', { SectorPlanId: planId, RoundNumber: round, Status: 'OPEN', OpenedAt: nowIso() });
+      audit(user.id, 'SUBMIT', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم إرسال الخطة للمراجعة (جولة ' + round + ')', null, user.id);
+      const t = planningTeam(); emit('SUBMISSION', { recipients: t, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/review/' + planId }); t.forEach((r) => mkTask(r.Id, 'REVIEW', 'مراجعة خطة قطاع ' + sectorName(plan.SectorId), 'SectorPlan', planId, 'HIGH')); return plan; }
+    if (action === 'start-review') { requirePerm(P('review.resolve'), 'review.resolve'); if (plan.Status !== 'SUBMITTED') throw err(409, 'الخطة ليست في حالة مُرسلة'); Object.assign(plan, { Status: 'UNDER_REVIEW', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REVIEW_START', 'SectorPlan', planId); timeline('SectorPlan', planId, 'بدأت المراجعة', null, user.id); return plan; }
+    if (action === 'return') { requirePerm(P('review.return'), 'review.return'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن إعادة الخطة في حالتها الحالية'); Object.assign(plan, { Status: 'RETURNED', RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); audit(user.id, 'RETURN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'أُعيدت الخطة للتعديل', body.reason, user.id); const su = sectorUsers(plan.SectorId); emit('RETURNED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); su.forEach((r) => mkTask(r.Id, 'MODIFY', 'تعديل خطة القطاع بناءً على الملاحظات', 'SectorPlan', planId, 'HIGH')); return plan; }
+    if (action === 'approve') { requirePerm(P('plan.approve'), 'plan.approve'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن اعتماد خطة لم تُرسل للمراجعة'); const blocking = where('ReviewComments', (rc) => rc.SectorPlanId === planId && !rc.IsDeleted && ['OPEN', 'DISPUTED', 'ESCALATED'].includes(rc.Status)).length; if (blocking) throw err(422, 'لا يمكن الاعتماد وهناك ' + blocking + ' ملاحظة غير محلولة/مُصعّدة'); Object.assign(plan, { Status: 'APPROVED', ApprovedAt: nowIso(), ApprovedBy: user.id, RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); doneTasks('SectorPlan', planId); audit(user.id, 'APPROVE', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم اعتماد خطة القطاع', null, user.id); emit('APPROVAL', { recipients: sectorUsers(plan.SectorId), entityType: 'SectorPlan', entityId: planId, ctx: { subject: 'خطة قطاع ' + sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); return plan; }
+    if (action === 'reopen') { requirePerm(P('plan.approve'), 'plan.approve'); if (plan.Status !== 'APPROVED') throw err(409, 'لا يمكن إعادة الفتح إلا لخطة معتمدة'); Object.assign(plan, { Status: 'RETURNED', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REOPEN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'إعادة فتح رسمية للخطة', body.reason, user.id); return plan; }
+    throw err(404, 'إجراء غير معروف');
+  }
+
+  function addComment(body, user) {
+    const planId = Number(body.planId); const plan = find('SectorPlans', (p) => p.Id === planId); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
+    const round = where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').sort((a, b) => b.RoundNumber - a.RoundNumber)[0]; if (!round) throw err(409, 'لا توجد جولة مراجعة مفتوحة');
+    const id = insert('ReviewComments', { ReviewRoundId: round.Id, SectorPlanId: planId, EntityType: body.entityType, EntityId: Number(body.entityId), FieldRef: body.fieldRef || null, Body: body.body, Status: 'OPEN', CreatedBy: user.id, CreatedAt: nowIso(), IsDeleted: 0 });
+    audit(user.id, 'COMMENT', 'ReviewComment', id, null, body.body); timeline(body.entityType, Number(body.entityId), 'ملاحظة مراجعة', body.body, user.id);
+    const su = sectorUsers(plan.SectorId); emit('REVIEW_COMMENT', { recipients: su, entityType: 'ReviewComment', entityId: id, ctx: { subject: ENTITY_LABEL(body.entityType, Number(body.entityId)) }, link: '/#/plan/' + planId }); su.forEach((r) => mkTask(r.Id, 'RESPOND_COMMENT', 'الرد على ملاحظة: ' + ENTITY_LABEL(body.entityType, Number(body.entityId)), 'ReviewComment', id, 'MEDIUM'));
+    return find('ReviewComments', (x) => x.Id === id);
+  }
+  function respondComment(id, text, user) { const c = find('ReviewComments', (x) => x.Id === id && !x.IsDeleted); if (!c) throw err(404, 'الملاحظة غير موجودة'); insert('CommentResponses', { ReviewCommentId: id, Body: text, CreatedBy: user.id, CreatedAt: nowIso() }); c.Status = 'RESPONDED'; doneTasks('ReviewComment', id, 'RESPOND_COMMENT'); audit(user.id, 'RESPOND', 'ReviewComment', id, null, text); timeline(c.EntityType, c.EntityId, 'رد القطاع على الملاحظة', text, user.id); const plan = find('SectorPlans', (p) => p.Id === c.SectorPlanId); emit('RESPONSE_RECEIVED', { recipients: planningTeam(), entityType: 'ReviewComment', entityId: id, ctx: { sectorName: sectorName(plan.SectorId), subject: ENTITY_LABEL(c.EntityType, c.EntityId) }, link: '/#/review/' + plan.Id }); return { comment: c }; }
+  function setCommentStatus(id, status, user) { if (!['OPEN', 'RESPONDED', 'RESOLVED', 'DISPUTED', 'ESCALATED'].includes(status)) throw err(400, 'حالة ملاحظة غير صحيحة'); const c = find('ReviewComments', (x) => x.Id === id && !x.IsDeleted); if (!c) throw err(404, 'الملاحظة غير موجودة'); const old = c.Status; c.Status = status; if (status === 'RESOLVED') doneTasks('ReviewComment', id); audit(user.id, 'COMMENT_STATUS', 'ReviewComment', id, old, status); timeline(c.EntityType, c.EntityId, 'تحديث حالة الملاحظة إلى ' + status, null, user.id); return c; }
+  function escalate(commentId, payload, user) { const c = find('ReviewComments', (x) => x.Id === commentId && !x.IsDeleted); if (!c) throw err(404, 'الملاحظة غير موجودة'); const plan = find('SectorPlans', (p) => p.Id === c.SectorPlanId); const caseId = insert('DecisionCases', { PlanningCycleId: plan.PlanningCycleId, SectorId: plan.SectorId, ReviewCommentId: commentId, EntityType: c.EntityType, EntityId: c.EntityId, Topic: payload.topic || ENTITY_LABEL(c.EntityType, c.EntityId), SectorPosition: payload.sectorPosition || null, PlanningPosition: payload.planningPosition || null, SectorJustification: payload.sectorJustification || null, PlanningJustification: payload.planningJustification || null, Impact: payload.impact || null, Recommendation: payload.recommendation || null, Status: 'ESCALATED', CreatedBy: user.id, CreatedAt: nowIso(), RowVersion: 1 }); c.Status = 'ESCALATED'; audit(user.id, 'ESCALATE', 'DecisionCase', caseId); timeline(c.EntityType, c.EntityId, 'تم تصعيد الموضوع للإدارة العليا', null, user.id); const ex = executives(); emit('ESCALATION', { recipients: ex, entityType: 'DecisionCase', entityId: caseId, ctx: { subject: payload.topic || ENTITY_LABEL(c.EntityType, c.EntityId) }, link: '/#/decisions/' + caseId }); ex.forEach((r) => mkTask(r.Id, 'EXEC_DECISION', 'قرار مطلوب: ' + (payload.topic || ENTITY_LABEL(c.EntityType, c.EntityId)), 'DecisionCase', caseId, 'CRITICAL')); return find('DecisionCases', (x) => x.Id === caseId); }
+  function decide(caseId, body, user) { if (!['APPROVE_SECTOR', 'APPROVE_PLANNING', 'REQUEST_MODIFICATION', 'OTHER'].includes(body.decision)) throw err(400, 'نوع قرار غير صحيح'); const dc = find('DecisionCases', (x) => x.Id === caseId); if (!dc) throw err(404, 'حالة القرار غير موجودة'); if (dc.Status === 'DECIDED') throw err(409, 'تم إصدار القرار مسبقًا'); insert('ExecutiveDecisions', { DecisionCaseId: caseId, Decision: body.decision, Comment: body.comment || null, DecidedBy: user.id, DecidedAt: nowIso() }); dc.Status = 'DECIDED'; dc.RowVersion = (dc.RowVersion || 1) + 1; if (dc.ReviewCommentId) { const rc = find('ReviewComments', (x) => x.Id === dc.ReviewCommentId); if (rc) rc.Status = body.decision === 'REQUEST_MODIFICATION' ? 'RESPONDED' : 'RESOLVED'; } doneTasks('DecisionCase', caseId, 'EXEC_DECISION'); audit(user.id, 'EXECUTIVE_DECISION', 'DecisionCase', caseId, null, body.decision); timeline('DecisionCase', caseId, 'قرار تنفيذي: ' + body.decision, body.comment, user.id); if (dc.EntityType) timeline(dc.EntityType, dc.EntityId, 'قرار تنفيذي: ' + body.decision, body.comment, user.id); emit('EXECUTIVE_DECISION', { recipients: planningTeam().concat(sectorUsers(dc.SectorId)), entityType: 'DecisionCase', entityId: caseId, ctx: { subject: dc.Topic }, link: '/#/decisions/' + caseId }); return dc; }
+
+  // ---------- entity crud ----------
+  function listEntity(name, query) { const c = ENT[name]; let rows = where(c.table, (r) => !r.IsDeleted); if (query.planId) rows = rows.filter((r) => r.SectorPlanId === Number(query.planId)); if (query.sectorId) rows = rows.filter((r) => r.SectorId === Number(query.sectorId)); if (query.cycleId && c.scope === 'cycle') rows = rows.filter((r) => r.PlanningCycleId === Number(query.cycleId)); if (query.status) rows = rows.filter((r) => r.Status === query.status); return rows.sort((a, b) => b.Id - a.Id); }
+  function getEntity(name, id) { const c = ENT[name]; const r = find(c.table, (x) => x.Id === id && !x.IsDeleted); if (!r) throw err(404, 'العنصر غير موجود'); return r; }
+  function createEntity(name, data, user) { const c = ENT[name]; const payload = pick(data, c.fields); if (c.scope === 'plan') { const plan = assertEditable(Number(data.SectorPlanId), user); payload.SectorPlanId = Number(data.SectorPlanId); payload.SectorId = plan.SectorId; } else { payload.PlanningCycleId = Number(data.PlanningCycleId); } payload.CreatedBy = user.id; payload.IsDeleted = 0; payload.CreatedAt = nowIso(); payload.RowVersion = 1; const id = insert(c.table, payload); audit(user.id, 'CREATE', c.type, id, null, payload); timeline(c.type, id, 'تم الإنشاء', null, user.id); return getEntity(name, id); }
+  function updateEntity(name, id, data, user) { const c = ENT[name]; const before = getEntity(name, id); if (c.scope === 'plan') assertEditable(before.SectorPlanId, user); const payload = pick(data, c.fields); if (Object.keys(payload).length === 0) return before; if (data.RowVersion !== undefined && before.RowVersion !== undefined && Number(data.RowVersion) !== before.RowVersion) throw err(409, 'تم تعديل العنصر من مستخدم آخر. حدّث الصفحة وأعد المحاولة.', 'CONCURRENCY'); const snap = Object.assign({}, before); payload.UpdatedBy = user.id; payload.UpdatedAt = nowIso(); payload.RowVersion = (before.RowVersion || 1) + 1; upd(c.table, id, payload); const after = getEntity(name, id); c.versioned.forEach((f) => version(c.type, id, f, snap[f], after[f], data.Reason, user.id)); audit(user.id, 'EDIT', c.type, id, pick(snap, c.versioned), pick(after, c.versioned)); timeline(c.type, id, 'تم التعديل', data.Reason || null, user.id); return after; }
+  function deleteEntity(name, id, user) { const c = ENT[name]; const before = getEntity(name, id); if (c.scope === 'plan') assertEditable(before.SectorPlanId, user); upd(c.table, id, { IsDeleted: 1, UpdatedBy: user.id, UpdatedAt: nowIso() }); audit(user.id, 'DELETE', c.type, id); timeline(c.type, id, 'تم الحذف', null, user.id); return { deleted: true }; }
+
+  // ---------- dashboards ----------
+  function dashPlanning(P, query) {
+    P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId();
+    const sectors = where('SectorPlans', (sp) => sp.PlanningCycleId === cid).map((sp) => { const s = find('Sectors', (x) => x.Id === sp.SectorId); return { PlanId: sp.Id, Status: sp.Status, SectorName: s.NameAr, Code: s.Code, Objectives: where('AnnualObjectives', (o) => o.SectorPlanId === sp.Id && !o.IsDeleted).length, Initiatives: where('Initiatives', (i) => i.SectorPlanId === sp.Id && !i.IsDeleted).length, OpenComments: where('ReviewComments', (rc) => rc.SectorPlanId === sp.Id && !rc.IsDeleted && ['OPEN', 'DISPUTED', 'ESCALATED'].includes(rc.Status)).length }; }).sort((a, b) => a.PlanId - b.PlanId);
+    const cm = {}; where('ReviewComments', (rc) => !rc.IsDeleted && spInCycle(rc.SectorPlanId, cid)).forEach((rc) => { cm[rc.Status] = (cm[rc.Status] || 0) + 1; });
+    const approved = sectors.filter((s) => s.Status === 'APPROVED').length;
+    const cyc = find('PlanningCycles', (c) => c.Id === cid); const today = nowIso().slice(0, 10);
+    const overdue = where('SectorPlans', (sp) => sp.PlanningCycleId === cid && ['DRAFT', 'RETURNED'].includes(sp.Status) && cyc.SubmissionDeadline && cyc.SubmissionDeadline < today).map((sp) => ({ Id: sp.Id, SectorName: sectorName(sp.SectorId), SubmissionDeadline: cyc.SubmissionDeadline }));
+    return { cycleId: cid, overallProgress: sectors.length ? Math.round((approved / sectors.length) * 100) : 0, sectors, openComments: cm.OPEN || 0, respondedComments: cm.RESPONDED || 0, resolvedComments: cm.RESOLVED || 0, disputedItems: cm.DISPUTED || 0, escalatedDecisions: where('DecisionCases', (d) => d.PlanningCycleId === cid && d.Status === 'ESCALATED').length, overdue, challenges: where('Challenges', (c) => !c.IsDeleted && spInCycle(c.SectorPlanId, cid)).length, dependencies: where('Dependencies', (d) => d.PlanningCycleId === cid && !d.IsDeleted).length };
+  }
+  function dashAlignment(P, query) {
+    P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId();
+    const objectives = where('StrategicObjectives', (o) => !o.IsDeleted).sort(byOrder).map((so) => {
+      const inits = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && i.StrategicObjectiveId === so.Id);
+      const annual = where('AnnualObjectives', (o) => !o.IsDeleted && spInCycle(o.SectorPlanId, cid) && o.StrategicObjectiveId === so.Id).length;
+      const secs = new Set(inits.map((i) => find('SectorPlans', (x) => x.Id === i.SectorPlanId).SectorId));
+      return Object.assign({}, so, { initiatives: inits.length, annualObjectives: annual, sectors: secs.size });
+    });
+    const totalInit = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid)).length;
+    const aligned = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && i.StrategicObjectiveId).length;
+    return { cycleId: cid, objectives, objectivesWithoutInitiatives: objectives.filter((r) => r.initiatives === 0), unalignedInitiatives: totalInit - aligned, alignmentPercentage: totalInit ? Math.round((aligned / totalInit) * 100) : 0 };
+  }
+  function offsiteView(cid) {
+    return { cycleId: cid, topics: where('OffsiteTopics', (o) => o.PlanningCycleId === cid).sort((a, b) => a.Id - b.Id).map((o) => Object.assign({}, o, { SectorName: o.SectorId ? sectorName(o.SectorId) : null, ActionOwnerName: o.ActionOwnerUserId ? uname(o.ActionOwnerUserId) : null })), flaggedInitiatives: where('Initiatives', (i) => !i.IsDeleted && i.DiscussInOffsite && spInCycle(i.SectorPlanId, cid)).map((i) => Object.assign({}, i, { SectorName: sectorName(i.SectorId) })), flaggedChallenges: where('Challenges', (c) => !c.IsDeleted && c.DiscussInOffsite && spInCycle(c.SectorPlanId, cid)).map((c) => Object.assign({}, c, { SectorName: sectorName(c.SectorId) })), decisions: where('DecisionCases', (d) => d.PlanningCycleId === cid).map((d) => Object.assign({}, d, { SectorName: sectorName(d.SectorId) })) };
+  }
+  function runReminders() {
+    const s = { deadlines: 0, pendingResponses: 0, pendingApprovals: 0, pendingDecisions: 0 };
+    where('ReviewComments', (rc) => !rc.IsDeleted && rc.Status === 'OPEN').forEach(() => s.pendingResponses++);
+    where('SectorPlans', (sp) => ['SUBMITTED', 'UNDER_REVIEW'].includes(sp.Status)).forEach(() => s.pendingApprovals++);
+    where('DecisionCases', (d) => d.Status === 'ESCALATED').forEach(() => s.pendingDecisions++);
+    return s;
+  }
+
+  // ---------- small utils ----------
+  function assertView(user, plan) { if (user.permissions.includes('plan.view.all')) return; if (user.permissions.includes('plan.view.own') && plan.SectorId === user.sectorId) return; throw err(403, 'لا تملك صلاحية عرض هذه الخطة'); }
+  const byOrder = (a, b) => (a.SortOrder || 0) - (b.SortOrder || 0) || a.Id - b.Id;
+  const uname = (id) => { const u = id && find('Users', (x) => x.Id === id); return u ? u.NameAr : ''; };
+  const spInCycle = (planId, cid) => { const sp = find('SectorPlans', (x) => x.Id === planId); return sp && sp.PlanningCycleId === cid; };
+  const getTimeline = (et, eid) => where('ActivityTimeline', (t) => t.EntityType === et && t.EntityId === eid).sort((a, b) => a.Id - b.Id).map((t) => Object.assign({}, t, { UserName: uname(t.UserId) }));
+
+  // ---------- fetch shim ----------
+  seed();
+  const origFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = function (url, opts) {
+    opts = opts || {};
+    let path = String(url);
+    if (!path.startsWith('/api/')) { if (origFetch) return origFetch(url, opts); return Promise.reject(new Error('offline')); }
+    let query = {}; const qi = path.indexOf('?');
+    if (qi > -1) { new URLSearchParams(path.slice(qi + 1)).forEach((v, k) => { query[k] = v; }); path = path.slice(0, qi); }
+    const method = (opts.method || 'GET').toUpperCase();
+    let body = {}; if (opts.body) { try { body = JSON.parse(opts.body); } catch { body = {}; } }
+    return new Promise((resolve) => {
+      let status = 200, payload;
+      try { payload = handle(method, path, query, body); if (payload === undefined) payload = { ok: true }; }
+      catch (e) { if (e && e.__err) { status = e.status; payload = e.body; } else { status = 500; payload = { error: 'خطأ غير متوقع في النسخة التجريبية' }; console.error(e); } }
+      resolve({ ok: status < 400, status, json: () => Promise.resolve(payload), headers: { get: () => null } });
+    });
+  };
+})();
+
+</script>
+<script>
+'use strict';
+/* Annual Planning Hub — single-file SPA (vanilla JS, no build, no CDN). */
+
+// ============ tiny helpers ============
+const $ = (s, r = document) => r.querySelector(s);
+const root = () => document.getElementById('root');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = (s) => (s ? new Date(s).toLocaleDateString('ar-SA-u-nu-latn', { year: 'numeric', month: 'short', day: 'numeric' }) : '—');
+const fmtDT = (s) => (s ? new Date(s).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+const money = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US') + ' ﷼');
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method, headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok) { const e = new Error((data && data.error) || 'خطأ'); e.status = res.status; e.code = data && data.code; throw e; }
+  return data;
+}
+const GET = (p) => api('GET', p);
+const POST = (p, b) => api('POST', p, b);
+const PUT = (p, b) => api('PUT', p, b);
+const DEL = (p) => api('DELETE', p);
+
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => { t.style.transition = 'opacity .3s, transform .3s'; t.style.opacity = '0'; t.style.transform = 'translateY(10px)'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+// animated progress bar (width grows after mount)
+const bar = (pct, cls) => `<div class="progress ${cls || ''}"><span data-w="${Math.max(0, Math.min(100, Math.round(pct || 0)))}"></span></div>`;
+
+// count a number up from 0 → target, preserving any trailing markup (e.g. %)
+function countUp(el) {
+  const text = el.textContent;
+  const m = text.match(/^\s*(\d[\d,]*)/);
+  if (!m) return;
+  const target = parseInt(m[1].replace(/,/g, ''), 10);
+  if (!Number.isFinite(target) || target === 0) return;
+  const rest = el.innerHTML.slice(el.innerHTML.indexOf(m[1]) + m[1].length);
+  const dur = 850, t0 = performance.now();
+  (function step(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    const val = Math.round(target * (1 - Math.pow(1 - p, 3)));
+    el.innerHTML = val.toLocaleString('en-US') + rest;
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+// post-render motion: staggered reveal, count-ups, growing bars
+function enhance() {
+  const v = $('#view'); if (!v) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    let i = 0;
+    v.querySelectorAll(':scope > .grid > .stat, :scope > .grid > .card, :scope > .card, :scope > .item').forEach((el) => {
+      el.classList.add('reveal'); el.style.animationDelay = Math.min(i * 45, 400) + 'ms'; i += 1;
+    });
+  }
+  requestAnimationFrame(() => {
+    v.querySelectorAll('.progress > span[data-w]').forEach((s) => { s.style.width = s.dataset.w + '%'; });
+    v.querySelectorAll('.stat .v').forEach(countUp);
+  });
+}
+
+// ============ status / label maps ============
+const CYCLE_STATUS = {
+  DRAFT: ['مسودة', 'n'], OPEN_SUBMISSION: ['استقبال الخطط', 'b'], UNDER_REVIEW: ['قيد المراجعة', 'w'],
+  RESOLUTION: ['المعالجة', 'w'], EXECUTIVE_REVIEW: ['مراجعة تنفيذية', 'p'], OFFSITE: ['Offsite', 'p'],
+  FINAL_APPROVAL: ['الاعتماد النهائي', 'g'], CLOSED: ['مغلقة', 'n'],
+};
+const PLAN_STATUS = {
+  DRAFT: ['مسودة', 'n'], SUBMITTED: ['مُرسلة', 'b'], UNDER_REVIEW: ['قيد المراجعة', 'w'],
+  RETURNED: ['مُعادة للتعديل', 'r'], APPROVED: ['معتمدة', 'g'],
+};
+const COMMENT_STATUS = {
+  OPEN: ['مفتوحة', 'r'], RESPONDED: ['تم الرد', 'b'], RESOLVED: ['محلولة', 'g'],
+  DISPUTED: ['خلاف', 'w'], ESCALATED: ['مُصعّدة', 'p'],
+};
+const PRIORITY = { LOW: ['منخفضة', 'n'], MEDIUM: ['متوسطة', 'b'], HIGH: ['عالية', 'w'], CRITICAL: ['حرجة', 'r'] };
+const DEP_STATUS = { PENDING: ['معلّقة', 'w'], ACCEPTED: ['مقبولة', 'g'], REJECTED: ['مرفوضة', 'r'], IN_PROGRESS: ['قيد التنفيذ', 'b'], RESOLVED: ['منجزة', 'g'] };
+const CASE_STATUS = { OPEN: ['مفتوحة', 'n'], ESCALATED: ['بانتظار قرار', 'r'], DECIDED: ['تم القرار', 'g'] };
+const badge = (map, code) => { const m = (map[code] || [code, 'n']); return `<span class="badge ${m[1]}">${esc(m[0])}</span>`; };
+
+const DECISION_LABEL = { APPROVE_SECTOR: 'اعتماد رأي القطاع', APPROVE_PLANNING: 'اعتماد توصية التخطيط', REQUEST_MODIFICATION: 'طلب تعديل', OTHER: 'توجيه آخر' };
+
+// ============ global state ============
+const S = {
+  user: null, authMode: 'LOCAL',
+  cycles: [], cycleId: null,
+  sectors: [], strategy: null, users: [],
+};
+const can = (p) => S.user && S.user.permissions.includes(p);
+
+// ============ nav definition ============
+const NAV = [
+  { path: '', icon: '🏠', label: 'الرئيسية' },
+  { path: 'tasks', icon: '✅', label: 'مهامي' },
+  { path: 'plan', icon: '📋', label: 'الخطة السنوية' },
+  { path: 'sectors', icon: '🏢', label: 'القطاعات' },
+  { path: 'review', icon: '🔎', label: 'غرفة المراجعة', perm: 'review.comment' },
+  { path: 'alignment', icon: '🎯', label: 'المواءمة الاستراتيجية' },
+  { path: 'challenges', icon: '⚠️', label: 'التحديات' },
+  { path: 'dependencies', icon: '🔗', label: 'الاعتماديات' },
+  { path: 'decisions', icon: '⚖️', label: 'القرارات' },
+  { path: 'offsite', icon: '🗓️', label: 'الـOffsite', perm: 'offsite.manage' },
+  { path: 'reports', icon: '📊', label: 'التقارير', perm: 'reports.view' },
+  { path: 'admin', icon: '⚙️', label: 'الإدارة', perm: 'system.admin' },
+];
+
+// ============ boot ============
+window.addEventListener('DOMContentLoaded', init);
+window.addEventListener('hashchange', route);
+
+async function init() {
+  try {
+    const me = await GET('/api/auth/me');
+    S.user = me.user; S.authMode = me.authMode;
+    await loadReference();
+    route();
+  } catch {
+    renderLogin();
+  }
+}
+
+async function loadReference() {
+  const [meta, cycles, strat] = await Promise.all([GET('/api/meta'), GET('/api/cycles'), GET('/api/strategy')]);
+  S.sectors = meta.sectors; S.cycles = cycles.cycles; S.strategy = strat;
+  S.cycleId = S.cycles.length ? S.cycles[0].Id : null;
+  try { S.users = (await GET('/api/users/lookup')).users; } catch { S.users = []; }
+}
+
+// ============ LOGIN ============
+async function renderLogin() {
+  let dev = { users: [], password: '' };
+  try { dev = await GET('/api/auth/dev-users'); } catch {}
+  root().innerHTML = `
+  <div class="login-wrap"><div class="login-card">
+    <div class="login-hero">
+      <div class="logo-badge">◆</div>
+      <h1>منصة التخطيط السنوي</h1>
+      <p>Annual Planning Hub — إدارة دورة التخطيط السنوي من الإطلاق حتى الاعتماد النهائي.</p>
+      <ul>
+        <li>إطلاق الدورة وطلب خطط القطاعات</li>
+        <li>المراجعة والملاحظات وجولات التعديل</li>
+        <li>التصعيد والقرارات التنفيذية</li>
+        <li>تجهيز مخرجات الـOffsite والخطة النهائية</li>
+      </ul>
+    </div>
+    <div class="login-form">
+      <h2>تسجيل الدخول</h2>
+      <p class="soft" style="font-size:12.5px;margin-top:-4px">وضع المصادقة: <b>${esc(S.authMode || 'LOCAL')}</b></p>
+      <div class="field"><label>اسم المستخدم</label><input id="lu" placeholder="مثال: planadmin" /></div>
+      <div class="field"><label>كلمة المرور</label><input id="lp" type="password" placeholder="••••••" /></div>
+      <button class="btn primary" style="width:100%" data-act="login">دخول</button>
+      ${dev.users.length ? `<div class="dev-users">
+        <div class="hint">حسابات تجريبية (اضغط للدخول السريع) — كلمة المرور: <b>${esc(dev.password)}</b></div>
+        ${dev.users.map((u) => `<button class="dev-user-chip" data-act="quicklogin" data-u="${esc(u.Username)}">
+          <b>${esc(u.NameAr)}</b><span>${esc(u.Roles || '')}${u.SectorName ? ' — ' + esc(u.SectorName) : ''}</span></button>`).join('')}
+      </div>` : ''}
+    </div>
+  </div></div>`;
+  $('#lp').addEventListener('keydown', (e) => { if (e.key === 'Enter') doLogin($('#lu').value, $('#lp').value); });
+}
+
+async function doLogin(username, password) {
+  try {
+    const r = await POST('/api/auth/login', { username: username.trim(), password });
+    S.user = r.user;
+    await loadReference();
+    location.hash = '#/';
+    route();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ============ SHELL ============
+function shell(active, title, contentHtml) {
+  const nav = NAV.filter((n) => !n.perm || can(n.perm)).map((n) =>
+    `<a href="#/${n.path}" class="${active === n.path ? 'active' : ''}"><span class="ic">${n.icon}</span>${n.label}</a>`).join('');
+  const initials = (S.user.nameAr || 'U').trim().charAt(0);
+  root().innerHTML = `
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="mark">CST</div><div><b>التخطيط السنوي</b><small>Annual Planning Hub</small></div></div>
+      <nav class="nav">
+        <div class="sec-label">القوائم</div>
+        ${nav}
+      </nav>
+      <div class="foot">هيئة الاتصالات والفضاء والتقنية<br/>© 2027 — بيئة ${esc(S.authMode)}</div>
+    </aside>
+    <header class="header">
+      <div class="page-title">${esc(title)}</div>
+      <div class="spacer"></div>
+      <div class="search-box">
+        <span class="si">🔍</span>
+        <input id="gsearch" placeholder="بحث شامل…" autocomplete="off" />
+        <div id="sres"></div>
+      </div>
+      <button class="icon-btn" data-act="bell">🔔<span id="notifDot"></span></button>
+      <div id="notifDrop"></div>
+      <div class="user-chip" data-act="usermenu">
+        <div class="avatar">${esc(initials)}</div>
+        <div><b>${esc(S.user.nameAr)}</b><small>${esc(S.user.roleNames.join('، '))}</small></div>
+      </div>
+      <button class="btn ghost sm" data-act="logout">خروج</button>
+    </header>
+    <main class="main" id="view">${contentHtml || '<div class="spinner"></div>'}</main>
+  </div>`;
+  bindSearch();
+  refreshNotifDot();
+}
+
+function setView(html) { const v = $('#view'); if (v) { v.innerHTML = html; enhance(); } }
+
+// ============ ROUTER ============
+const ROUTES = {
+  '': viewHome, 'tasks': viewTasks, 'plan': viewPlanList, 'sectors': viewSectors,
+  'review': viewReview, 'alignment': viewAlignment, 'challenges': viewChallenges,
+  'dependencies': viewDependencies, 'decisions': viewDecisions, 'offsite': viewOffsite,
+  'reports': viewReports, 'admin': viewAdmin,
+};
+function parseHash() {
+  const raw = (location.hash || '#/').replace(/^#\/?/, '');
+  const parts = raw.split('/').filter(Boolean);
+  return { head: parts[0] || '', id: parts[1], sub: parts[2] };
+}
+async function route() {
+  if (!S.user) return renderLogin();
+  const { head, id } = parseHash();
+  if (head === 'plan' && id) return viewSectorPlan(Number(id));
+  if (head === 'review' && id) return viewReviewPlan(Number(id));
+  if (head === 'decisions' && id) return viewDecisionCase(Number(id));
+  const fn = ROUTES[head] || viewHome;
+  fn(id);
+}
+
+// ============ HOME (role-based) ============
+async function viewHome() {
+  shell('', 'الرئيسية');
+  const cycle = S.cycles.find((c) => c.Id === S.cycleId);
+  try {
+    if (can('executive.decide') && !can('reports.view')) return renderExecHome(cycle);
+    if (can('plan.view.all') || can('reports.view') && can('review.comment')) return renderPlanningHome(cycle);
+    if (can('plan.edit') || can('plan.submit') || can('plan.view.own')) return renderSectorHome(cycle);
+    if (can('executive.decide')) return renderExecHome(cycle);
+    renderPlanningHome(cycle);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+async function renderPlanningHome(cycle) {
+  const d = await GET('/api/dashboard/planning' + (S.cycleId ? `?cycleId=${S.cycleId}` : ''));
+  const cs = await GET('/api/comments-summary' + (S.cycleId ? `?cycleId=${S.cycleId}` : ''));
+  setView(`
+    ${cycleBar(cycle)}
+    <div class="grid cols-4 mb">
+      ${stat('التقدم العام', d.overallProgress + '<small>%</small>', '📈')}
+      ${stat('ملاحظات مفتوحة', cs.pendingSectorResponse, '💬', 'warn')}
+      ${stat('نقاط خلاف', cs.disputed, '⚡', 'warn')}
+      ${stat('قرارات مُصعّدة', d.escalatedDecisions, '⚖️', d.escalatedDecisions ? 'danger' : '')}
+    </div>
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-h"><h3>تقدّم القطاعات</h3><span class="sub">${d.sectors.length} قطاع</span></div>
+        ${d.sectors.map(sectorProgressRow).join('') || emptyBox('لا توجد قطاعات')}
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>حالة الملاحظات</h3></div>
+        ${commentDonut(cs)}
+        <div class="mt">
+          <div class="row-between"><span>متأخرات</span><b class="${d.overdue.length ? 'badge r' : 'badge g'}">${d.overdue.length}</b></div>
+          <div class="row-between mt"><span>تحديات</span><b>${d.challenges}</b></div>
+          <div class="row-between mt"><span>اعتماديات</span><b>${d.dependencies}</b></div>
+        </div>
+      </div>
+    </div>`);
+}
+
+async function renderSectorHome(cycle) {
+  const cv = await GET(`/api/cycles/${S.cycleId}`);
+  const mine = cv.sectors.find((s) => s.SectorId === S.user.sectorId) || cv.sectors[0];
+  let stats = null;
+  if (mine) { try { stats = (await GET(`/api/plans/${mine.PlanId}`)).stats; } catch {} }
+  const tasks = (await GET('/api/my/tasks')).tasks;
+  setView(`
+    ${cycleBar(cycle)}
+    <div class="grid cols-4 mb">
+      ${stat('اكتمال خطتي', (stats ? stats.completion : 0) + '<small>%</small>', '🧭')}
+      ${stat('مهامي المفتوحة', tasks.length, '✅', tasks.length ? 'warn' : 'ok')}
+      ${stat('ملاحظات عليّ', stats ? stats.openComments : 0, '💬', (stats && stats.openComments) ? 'warn' : '')}
+      ${stat('حالة الخطة', mine ? PLAN_STATUS[mine.Status][0] : '—', '📋')}
+    </div>
+    <div class="grid cols-2">
+      <div class="card">
+        <div class="card-h"><h3>خطة قطاعي</h3>${mine ? `<a class="btn sm primary" href="#/plan/${mine.PlanId}">فتح مساحة العمل</a>` : ''}</div>
+        ${mine ? planMini(mine, stats) : emptyBox('لا يوجد قطاع مرتبط بحسابك')}
+      </div>
+      <div class="card">
+        <div class="card-h"><h3>مهامي</h3><a class="sub" href="#/tasks">عرض الكل</a></div>
+        ${tasks.slice(0, 6).map(taskRow).join('') || emptyBox('لا توجد مهام 🎉')}
+      </div>
+    </div>`);
+}
+
+async function renderExecHome(cycle) {
+  const s = await GET('/api/exec/summary' + (S.cycleId ? `?cycleId=${S.cycleId}` : ''));
+  const al = can('reports.view') ? await GET('/api/dashboard/alignment?cycleId=' + s.cycleId) : null;
+  setView(`
+    ${cycleBar(cycle)}
+    <div class="grid cols-3 mb">
+      ${stat('اكتمال الخطة السنوية', s.overallCompletion + '<small>%</small>', '📊')}
+      ${stat('قطاعات معتمدة', s.sectorsApproved, '✅', 'ok')}
+      ${stat('قرارات مطلوبة', s.decisionsRequired, '⚖️', s.decisionsRequired ? 'danger' : 'ok')}
+    </div>
+    ${al ? `<div class="card mb"><div class="card-h"><h3>المواءمة الاستراتيجية</h3><span class="badge p">${al.alignmentPercentage}%</span></div>
+      ${bar(al.alignmentPercentage)}</div>` : ''}
+    <div class="card">
+      <div class="card-h"><h3>القرارات التي تحتاج توجيهكم</h3><span class="sub">${s.cards.length}</span></div>
+      ${s.cards.map(execCard).join('') || emptyBox('لا توجد قرارات معلّقة 🎉')}
+    </div>`);
+}
+
+function execCard(c) {
+  return `<div class="item">
+    <div class="it-head"><div><h4>${esc(c.Topic)}</h4><div class="meta"><span><b>القطاع:</b> ${esc(c.SectorName)}</span></div></div>
+      <a class="btn sm purple" href="#/decisions/${c.Id}">اتخاذ قرار</a></div>
+    <div class="grid cols-2 mt" style="gap:10px">
+      <div class="card" style="box-shadow:none;background:var(--ok-bg)"><b>رأي القطاع</b><div class="muted">${esc(c.SectorPosition || '—')}</div></div>
+      <div class="card" style="box-shadow:none;background:var(--info-bg)"><b>رأي فريق التخطيط</b><div class="muted">${esc(c.PlanningPosition || '—')}</div></div>
+    </div>
+    ${c.Recommendation ? `<div class="mt"><b>التوصية:</b> <span class="muted">${esc(c.Recommendation)}</span></div>` : ''}</div>`;
+}
+
+// ============ components ============
+function stat(k, v, ic, cls) { return `<div class="stat ${cls || ''}"><div class="ic">${ic}</div><div class="k">${k}</div><div class="v">${v}</div></div>`; }
+function emptyBox(t) { return `<div class="empty"><div class="big">📭</div>${esc(t)}</div>`; }
+function errorBox(e) { return `<div class="card"><div class="empty"><div class="big">⚠️</div>${esc(e.message)}</div></div>`; }
+function cycleBar(cycle) {
+  if (!cycle) return '';
+  const opts = S.cycles.map((c) => `<option value="${c.Id}" ${c.Id === S.cycleId ? 'selected' : ''}>${esc(c.Name)}</option>`).join('');
+  return `<div class="card mb" style="padding:12px 18px"><div class="row-between wrap">
+    <div class="flex"><span style="font-size:20px">🗂️</span><div><b>${esc(cycle.Name)}</b> ${badge(CYCLE_STATUS, cycle.Status)}
+      <div class="soft" style="font-size:12px">تسليم: ${fmtDate(cycle.SubmissionDeadline)} · مراجعة: ${fmtDate(cycle.ReviewDeadline)} · Offsite: ${fmtDate(cycle.OffsiteDate)}</div></div></div>
+    <div class="flex"><label class="soft" style="font-size:12px">الدورة</label>
+      <select id="cycleSel" style="padding:6px 10px;border-radius:8px;border:1px solid var(--border)">${opts}</select></div>
+  </div></div>`;
+}
+function sectorProgressRow(s) {
+  const pct = s.Objectives ? Math.min(100, Math.round((s.Objectives + s.Initiatives) * 8)) : 0;
+  return `<div class="mb"><div class="row-between"><a href="#/plan/${s.PlanId}"><b>${esc(s.SectorName)}</b></a>${badge(PLAN_STATUS, s.Status)}</div>
+    <div class="mt">${bar(s.Status === 'APPROVED' ? 100 : pct, 'sm')}</div>
+    <div class="soft" style="font-size:11.5px;margin-top:4px">${s.Objectives} أهداف · ${s.Initiatives} مبادرات · ${s.OpenComments} ملاحظة مفتوحة</div></div>`;
+}
+function planMini(p, stats) {
+  return `<div class="row-between mb">${badge(PLAN_STATUS, p.Status)}<span class="soft">جولة المراجعة: ${p.CurrentRound}</span></div>
+    ${bar(stats ? stats.completion : 0)}
+    <div class="grid cols-3 mt" style="gap:8px;text-align:center">
+      <div><div class="v" style="font-size:20px;font-weight:800">${stats ? stats.objectives : 0}</div><div class="soft" style="font-size:11px">أهداف</div></div>
+      <div><div class="v" style="font-size:20px;font-weight:800">${stats ? stats.initiatives : 0}</div><div class="soft" style="font-size:11px">مبادرات</div></div>
+      <div><div class="v" style="font-size:20px;font-weight:800">${stats ? stats.challenges : 0}</div><div class="soft" style="font-size:11px">تحديات</div></div>
+    </div>`;
+}
+function taskRow(t) {
+  return `<div class="item" style="padding:11px 14px"><div class="row-between">
+    <div><b>${esc(t.Title)}</b><div class="meta"><span>${badge(PRIORITY, t.Priority)}</span>${t.DueDate ? `<span>⏰ ${fmtDate(t.DueDate)}</span>` : ''}</div></div>
+    ${taskLink(t)}</div></div>`;
+}
+function taskLink(t) {
+  if (t.Type === 'EXEC_DECISION') return `<a class="btn sm purple" href="#/decisions/${t.EntityId}">مراجعة</a>`;
+  if (t.Type === 'REVIEW') return `<a class="btn sm primary" href="#/review/${t.EntityId}">مراجعة</a>`;
+  if (t.EntityType === 'ReviewComment') return `<a class="btn sm" href="#/plan">فتح</a>`;
+  if (t.EntityType === 'SectorPlan') return `<a class="btn sm" href="#/plan/${t.EntityId}">فتح</a>`;
+  return '';
+}
+function commentDonut(cs) {
+  const seg = [['محلولة', cs.resolved, 'var(--ok)'], ['بانتظار رد القطاع', cs.pendingSectorResponse, 'var(--danger)'],
+    ['بانتظار التخطيط', cs.pendingPlanningReview, 'var(--info)'], ['خلاف', cs.disputed, 'var(--warn)'], ['مُصعّدة', cs.escalated, 'var(--brand-purple)']];
+  const total = cs.total || 1;
+  let acc = 0; const stops = seg.map(([, n, c]) => { const from = acc / total * 360; acc += n; const to = acc / total * 360; return `${c} ${from}deg ${to}deg`; }).join(',');
+  return `<div class="flex" style="gap:18px"><div class="donut" style="width:120px;height:120px;border-radius:50%;background:conic-gradient(${stops});position:relative">
+    <div style="position:absolute;inset:24px;background:#fff;border-radius:50%;display:grid;place-items:center"><b style="font-size:22px">${cs.total}</b></div></div>
+    <div style="flex:1">${seg.map(([l, n, c]) => `<div class="row-between" style="font-size:12.5px;margin-bottom:4px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-left:6px"></span>${l}</span><b>${n}</b></div>`).join('')}</div></div>`;
+}
+
+// ============ MY TASKS ============
+async function viewTasks() {
+  shell('tasks', 'مهامي');
+  try {
+    const { tasks } = await GET('/api/my/tasks');
+    setView(`<div class="page-head"><div><h1>مهامي</h1><div class="desc">العناصر التي تحتاج إجراءً منك</div></div></div>
+      <div class="card">${tasks.length ? tasks.map(taskRow).join('') : emptyBox('لا توجد مهام حالياً 🎉')}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ ANNUAL PLAN (cycles) ============
+async function viewPlanList() {
+  shell('plan', 'الخطة السنوية');
+  try {
+    const { cycles } = await GET('/api/cycles');
+    S.cycles = cycles;
+    const rows = await Promise.all(cycles.map(async (c) => ({ c, v: await GET(`/api/cycles/${c.Id}`) })));
+    setView(`<div class="page-head"><div><h1>دورات التخطيط</h1><div class="desc">إدارة دورات التخطيط السنوي والقطاعات المشاركة</div></div>
+      ${can('cycle.manage') ? `<button class="btn primary" data-act="new-cycle">＋ دورة جديدة</button>` : ''}</div>
+      ${rows.map(({ c, v }) => cycleCard(c, v)).join('')}`);
+  } catch (e) { setView(errorBox(e)); }
+}
+function cycleCard(c, v) {
+  return `<div class="card mb">
+    <div class="row-between wrap mb"><div><h3 style="margin:0">${esc(c.Name)} ${badge(CYCLE_STATUS, c.Status)}</h3>
+      <div class="soft" style="font-size:12px">السنة ${c.Year} · تسليم ${fmtDate(c.SubmissionDeadline)} · Offsite ${fmtDate(c.OffsiteDate)}</div></div>
+      ${can('cycle.manage') ? `<div class="btn-row">
+        <select class="cstatus" data-id="${c.Id}" style="padding:7px 10px;border-radius:8px;border:1px solid var(--border)">
+          ${Object.keys(CYCLE_STATUS).map((k) => `<option value="${k}" ${k === c.Status ? 'selected' : ''}>${CYCLE_STATUS[k][0]}</option>`).join('')}
+        </select></div>` : ''}</div>
+    <div class="table-wrap"><table class="tbl"><thead><tr><th>القطاع</th><th>الحالة</th><th>الجولة</th><th>إرسال</th><th>اعتماد</th><th></th></tr></thead><tbody>
+      ${v.sectors.map((s) => `<tr><td><b>${esc(s.NameAr)}</b></td><td>${badge(PLAN_STATUS, s.Status)}</td><td class="num">${s.CurrentRound}</td>
+        <td>${fmtDate(s.SubmittedAt)}</td><td>${fmtDate(s.ApprovedAt)}</td>
+        <td><a class="btn sm" href="#/plan/${s.PlanId}">فتح</a></td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+// ============ SECTORS ============
+async function viewSectors() {
+  shell('sectors', 'القطاعات');
+  try {
+    const cv = await GET(`/api/cycles/${S.cycleId}`);
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="grid cols-3">${cv.sectors.map((s) => `
+        <div class="card"><div class="row-between mb"><h3 style="margin:0">${esc(s.NameAr)}</h3>${badge(PLAN_STATUS, s.Status)}</div>
+        <div class="soft" style="font-size:12px">${esc(s.Code)} · جولة ${s.CurrentRound}</div>
+        <a class="btn primary sm mt" href="#/plan/${s.PlanId}">مساحة العمل</a></div>`).join('')}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ SECTOR PLAN WORKSPACE ============
+async function viewSectorPlan(planId) {
+  shell('plan', 'مساحة عمل القطاع');
+  try {
+    const d = await GET(`/api/plans/${planId}`);
+    const canEdit = d.stats.editable && (can('plan.edit') && (S.user.permissions.includes('plan.view.all') || S.user.sectorId === d.plan.SectorId));
+    const wf = workflowButtons(d.plan);
+    setView(`
+      <div class="page-head"><div><h1>${esc(d.plan.SectorName)} — ${esc(d.plan.CycleName)}</h1>
+        <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة المراجعة ${d.plan.CurrentRound} · اكتمال ${d.stats.completion}%</div></div>
+        <div class="btn-row">${wf}</div></div>
+      <div class="grid cols-4 mb">
+        ${stat('اكتمال الخطة', d.stats.completion + '<small>%</small>', '🧭')}
+        ${stat('العناصر', d.stats.totalItems, '🗂️')}
+        ${stat('عليها ملاحظات', d.stats.itemsWithNotes, '💬', d.stats.itemsWithNotes ? 'warn' : '')}
+        ${stat('مواءمة استراتيجية', d.stats.alignedObjectives + '/' + d.stats.objectives, '🎯')}
+      </div>
+      <div class="card mb"><div class="card-h"><h3>الأهداف السنوية</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="objectives" data-plan="${planId}">＋ هدف</button>` : ''}</div>
+        <div id="list-objectives">${d.objectives.map((o) => itemCard('objectives', o, canEdit)).join('') || emptyBox('لا توجد أهداف')}</div></div>
+      <div class="card mb"><div class="card-h"><h3>المبادرات</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
+        <div id="list-initiatives">${d.initiatives.map((o) => itemCard('initiatives', o, canEdit)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
+      <div class="card"><div class="card-h"><h3>التحديات</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
+        <div id="list-challenges">${d.challenges.map((o) => itemCard('challenges', o, canEdit)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
+    window.__plan = d.plan;
+  } catch (e) { setView(errorBox(e)); }
+}
+
+function workflowButtons(p) {
+  const b = [];
+  if (['DRAFT', 'RETURNED'].includes(p.Status) && can('plan.submit') && S.user.sectorId === p.SectorId)
+    b.push(`<button class="btn primary" data-act="submit-plan" data-id="${p.Id}">📤 اعتماد وإرسال للمراجعة</button>`);
+  if (p.Status === 'SUBMITTED' && can('review.resolve')) b.push(`<button class="btn" data-act="start-review" data-id="${p.Id}">بدء المراجعة</button>`);
+  if (['SUBMITTED', 'UNDER_REVIEW'].includes(p.Status) && can('review.return')) b.push(`<button class="btn danger" data-act="return-plan" data-id="${p.Id}">↩︎ إعادة للتعديل</button>`);
+  if (['SUBMITTED', 'UNDER_REVIEW'].includes(p.Status) && can('plan.approve')) b.push(`<button class="btn primary" data-act="approve-plan" data-id="${p.Id}">✔ اعتماد الخطة</button>`);
+  if (p.Status === 'APPROVED' && can('plan.approve')) b.push(`<button class="btn ghost" data-act="reopen-plan" data-id="${p.Id}">إعادة فتح</button>`);
+  if (['SUBMITTED', 'UNDER_REVIEW', 'RETURNED'].includes(p.Status) && can('review.comment')) b.push(`<a class="btn purple" href="#/review/${p.Id}">🔎 غرفة المراجعة</a>`);
+  return b.join('');
+}
+
+function itemCard(kind, it, canEdit) {
+  const label = kind === 'initiatives' ? it.Name : it.Title;
+  const aligned = it.StrategicObjectiveId ? `<span class="badge g">مرتبط بالاستراتيجية</span>` : `<span class="badge w">غير مرتبط</span>`;
+  let meta = '';
+  if (kind === 'objectives') meta = `<span><b>المستهدف:</b> ${esc(it.AnnualTarget || '—')}</span><span><b>الأساس:</b> ${esc(it.Baseline || '—')}</span><span><b>الاستحقاق:</b> ${fmtDate(it.DueDate)}</span>`;
+  if (kind === 'initiatives') meta = `<span>${badge(PRIORITY, it.Priority)}</span><span><b>المستهدف:</b> ${esc(it.Target || '—')}</span><span><b>الميزانية:</b> ${money(it.BudgetEstimate)}</span>`;
+  if (kind === 'challenges') meta = `<span><b>الأثر:</b> ${esc(it.Impact || '—')}</span>${it.RequiresExecutiveDecision ? '<span class="badge r">يحتاج قرار تنفيذي</span>' : ''}`;
+  const off = (kind !== 'objectives' && can('offsite.manage')) ? `<button class="btn sm ghost" data-act="offsite-flag" data-kind="${kind}" data-id="${it.Id}" data-flag="${it.DiscussInOffsite ? 0 : 1}">${it.DiscussInOffsite ? '★ في الـOffsite' : '☆ للـOffsite'}</button>` : '';
+  return `<div class="item"><div class="it-head">
+    <div><h4>${esc(label)} ${aligned}</h4><div class="soft" style="font-size:12.5px">${esc(it.Description || '')}</div>
+      <div class="meta">${meta}</div></div>
+    <div class="btn-row">
+      <button class="btn sm ghost" data-act="timeline" data-type="${entityType(kind)}" data-id="${it.Id}">⏱</button>
+      ${off}
+      ${canEdit ? `<button class="btn sm" data-act="edit" data-kind="${kind}" data-id="${it.Id}">تعديل</button>
+      <button class="btn sm danger" data-act="del" data-kind="${kind}" data-id="${it.Id}">حذف</button>` : ''}
+    </div></div></div>`;
+}
+const entityType = (kind) => ({ objectives: 'AnnualObjective', initiatives: 'Initiative', challenges: 'Challenge', dependencies: 'Dependency' }[kind]);
+
+// ============ REVIEW ROOM ============
+async function viewReview() {
+  shell('review', 'غرفة المراجعة');
+  try {
+    const cv = await GET(`/api/cycles/${S.cycleId}`);
+    const cs = await GET('/api/comments-summary?cycleId=' + S.cycleId);
+    const submitted = cv.sectors.filter((s) => ['SUBMITTED', 'UNDER_REVIEW', 'RETURNED'].includes(s.Status));
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="grid cols-4 mb">
+        ${stat('إجمالي الملاحظات', cs.total, '💬')}
+        ${stat('محلولة', cs.resolved, '✅', 'ok')}
+        ${stat('خلاف', cs.disputed, '⚡', cs.disputed ? 'warn' : '')}
+        ${stat('مُصعّدة', cs.escalated, '⚖️', cs.escalated ? 'danger' : '')}
+      </div>
+      <div class="card"><div class="card-h"><h3>خطط بانتظار/قيد المراجعة</h3></div>
+      ${submitted.length ? submitted.map((s) => `<div class="item"><div class="row-between">
+        <div><b>${esc(s.NameAr)}</b> ${badge(PLAN_STATUS, s.Status)}<div class="soft" style="font-size:12px">جولة ${s.CurrentRound} · أُرسلت ${fmtDate(s.SubmittedAt)}</div></div>
+        <a class="btn primary sm" href="#/review/${s.PlanId}">فتح للمراجعة</a></div></div>`).join('') : emptyBox('لا توجد خطط مُرسلة بعد')}
+      </div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+async function viewReviewPlan(planId) {
+  shell('review', 'مراجعة خطة قطاع');
+  try {
+    const d = await GET(`/api/plans/${planId}`);
+    const { comments } = await GET(`/api/comments?planId=${planId}`);
+    const byEntity = {};
+    comments.forEach((c) => { (byEntity[`${c.EntityType}#${c.EntityId}`] ||= []).push(c); });
+    const section = (kind, items) => items.map((it) => reviewItem(kind, it, planId, byEntity)).join('') || emptyBox('لا عناصر');
+    setView(`
+      <div class="page-head"><div><h1>مراجعة: ${esc(d.plan.SectorName)}</h1>
+        <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة ${d.plan.CurrentRound}</div></div>
+        <div class="btn-row">${workflowButtons(d.plan)}</div></div>
+      <div class="card mb"><div class="card-h"><h3>الأهداف السنوية</h3></div>${section('objectives', d.objectives)}</div>
+      <div class="card mb"><div class="card-h"><h3>المبادرات</h3></div>${section('initiatives', d.initiatives)}</div>
+      <div class="card"><div class="card-h"><h3>التحديات</h3></div>${section('challenges', d.challenges)}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+function reviewItem(kind, it, planId, byEntity) {
+  const type = entityType(kind);
+  const label = kind === 'initiatives' ? it.Name : it.Title;
+  const key = `${type}#${it.Id}`;
+  const cs = byEntity[key] || [];
+  const isSector = S.user.sectorId === it.SectorId;
+  return `<div class="item">
+    <div class="it-head"><div><h4>${esc(label)}</h4>
+      <div class="meta">${kind === 'objectives' ? `المستهدف: ${esc(it.AnnualTarget || '—')}` : kind === 'initiatives' ? `المستهدف: ${esc(it.Target || '—')} · ${PRIORITY[it.Priority][0]}` : `الأثر: ${esc(it.Impact || '—')}`}</div></div>
+      ${can('review.comment') && !isSector ? `<button class="btn sm purple" data-act="add-comment" data-plan="${planId}" data-type="${type}" data-id="${it.Id}" data-label="${esc(label)}">＋ ملاحظة</button>` : ''}</div>
+    ${cs.length ? `<div class="thread">${cs.map((c) => commentThread(c, isSector)).join('')}</div>` : ''}
+  </div>`;
+}
+
+function commentThread(c, isSector) {
+  const responses = (c.responses || []).map((r) => `<div class="bubble sector"><div class="who">القطاع — ${esc(r.AuthorName || '')} · ${fmtDT(r.CreatedAt)}</div>${esc(r.Body)}</div>`).join('');
+  const actions = [];
+  if (isSector && ['OPEN', 'RESPONDED', 'DISPUTED'].includes(c.Status)) actions.push(`<button class="btn sm" data-act="respond" data-id="${c.Id}">رد</button>`);
+  if (can('review.resolve') && !isSector) {
+    actions.push(`<button class="btn sm" data-act="cstatus" data-id="${c.Id}" data-s="RESOLVED">✔ حل</button>`);
+    actions.push(`<button class="btn sm" data-act="cstatus" data-id="${c.Id}" data-s="DISPUTED">⚡ خلاف</button>`);
+  }
+  if (can('escalation.manage') && ['DISPUTED', 'OPEN', 'RESPONDED'].includes(c.Status)) actions.push(`<button class="btn sm purple" data-act="escalate" data-id="${c.Id}" data-label="${esc(c.FieldRef || '')}">تصعيد</button>`);
+  return `<div class="mb">
+    <div class="row-between"><div class="bubble planning" style="flex:1"><div class="who">فريق التخطيط — ${esc(c.AuthorName || '')}${c.FieldRef ? ' · الحقل: ' + esc(c.FieldRef) : ''} · ${fmtDT(c.CreatedAt)}</div>${esc(c.Body)}</div>
+      <div style="margin-right:8px">${badge(COMMENT_STATUS, c.Status)}</div></div>
+    ${responses}
+    <div class="btn-row" style="margin-top:4px">${actions.join('')}</div></div>`;
+}
+
+// ============ STRATEGIC ALIGNMENT ============
+async function viewAlignment() {
+  shell('alignment', 'المواءمة الاستراتيجية');
+  try {
+    const a = await GET('/api/dashboard/alignment?cycleId=' + S.cycleId);
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="grid cols-3 mb">
+        ${stat('نسبة المواءمة', a.alignmentPercentage + '<small>%</small>', '🎯')}
+        ${stat('أهداف بلا مبادرات', a.objectivesWithoutInitiatives.length, '🕳️', a.objectivesWithoutInitiatives.length ? 'warn' : 'ok')}
+        ${stat('مبادرات غير مرتبطة', a.unalignedInitiatives, '🔌', a.unalignedInitiatives ? 'warn' : 'ok')}
+      </div>
+      <div class="card"><div class="card-h"><h3>الأهداف الاستراتيجية</h3></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>الهدف الاستراتيجي</th><th>أهداف سنوية</th><th>مبادرات</th><th>قطاعات</th><th>الحالة</th></tr></thead><tbody>
+        ${a.objectives.map((o) => `<tr><td><b>${esc(o.NameAr)}</b></td><td class="num">${o.annualObjectives}</td><td class="num">${o.initiatives}</td><td class="num">${o.sectors}</td>
+          <td>${o.initiatives ? '<span class="badge g">مغطّى</span>' : '<span class="badge r">بلا مبادرات</span>'}</td></tr>`).join('')}
+        </tbody></table></div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ CHALLENGES ============
+async function viewChallenges() {
+  shell('challenges', 'التحديات');
+  try {
+    const { items } = await GET('/api/challenges');
+    const sectorName = (id) => (S.sectors.find((s) => s.Id === id) || {}).NameAr || '';
+    setView(`<div class="page-head"><div><h1>التحديات</h1><div class="desc">تحديات القطاعات ومتطلبات الدعم والقرارات</div></div></div>
+      <div class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>التحدي</th><th>القطاع</th><th>الأثر</th><th>الحل المقترح</th><th>قرار تنفيذي</th><th>الحالة</th></tr></thead><tbody>
+      ${items.map((c) => `<tr><td><b>${esc(c.Title)}</b></td><td>${esc(sectorName(c.SectorId))}</td><td>${esc(c.Impact || '—')}</td>
+        <td>${esc(c.ProposedSolution || '—')}</td><td>${c.RequiresExecutiveDecision ? '<span class="badge r">نعم</span>' : '<span class="badge n">لا</span>'}</td>
+        <td>${badge({ OPEN: ['مفتوح', 'w'], RESOLVED: ['منجز', 'g'] }, c.Status)}</td></tr>`).join('') || `<tr><td colspan="6">${emptyBox('لا توجد تحديات')}</td></tr>`}
+      </tbody></table></div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ DEPENDENCIES ============
+async function viewDependencies() {
+  shell('dependencies', 'الاعتماديات');
+  try {
+    const { items } = await GET('/api/dependencies?cycleId=' + S.cycleId);
+    const sectorName = (id) => (S.sectors.find((s) => s.Id === id) || {}).NameAr || '';
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="page-head"><div><h1>الاعتماديات بين القطاعات</h1><div class="desc">Dependency Tracker</div></div>
+        ${can('plan.edit') ? `<button class="btn primary" data-act="add-dep">＋ اعتمادية</button>` : ''}</div>
+      <div class="card"><div class="table-wrap"><table class="tbl"><thead><tr><th>القطاع الطالب</th><th>القطاع الداعم</th><th>الوصف</th><th>مطلوب بحلول</th><th>الحالة</th></tr></thead><tbody>
+      ${items.map((d) => `<tr><td>${esc(sectorName(d.RequestingSectorId))}</td><td><b>${esc(sectorName(d.SupportingSectorId))}</b></td>
+        <td>${esc(d.Description)}</td><td>${fmtDate(d.RequiredByDate)}</td><td>${badge(DEP_STATUS, d.Status)}</td></tr>`).join('') || `<tr><td colspan="5">${emptyBox('لا توجد اعتماديات')}</td></tr>`}
+      </tbody></table></div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ DECISIONS ============
+async function viewDecisions() {
+  shell('decisions', 'القرارات والتصعيد');
+  try {
+    const { decisions } = await GET('/api/decisions');
+    setView(`<div class="page-head"><div><h1>حالات القرار والتصعيد</h1><div class="desc">Decision Cases & Executive Decisions</div></div></div>
+      <div class="card">${decisions.length ? decisions.map((d) => `<div class="item"><div class="row-between">
+        <div><h4>${esc(d.Topic)} ${badge(CASE_STATUS, d.Status)}</h4><div class="soft" style="font-size:12px">القطاع: ${esc(d.SectorName)}</div></div>
+        <a class="btn sm ${d.Status === 'ESCALATED' ? 'purple' : ''}" href="#/decisions/${d.Id}">${d.Status === 'ESCALATED' && can('executive.decide') ? 'اتخاذ قرار' : 'عرض'}</a></div></div>`).join('') : emptyBox('لا توجد حالات قرار')}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+async function viewDecisionCase(id) {
+  shell('decisions', 'حالة قرار');
+  try {
+    const { decisionCase: dc, decisions, timeline } = await GET(`/api/decisions/${id}`);
+    const canDecide = can('executive.decide') && dc.Status === 'ESCALATED';
+    setView(`<div class="page-head"><div><h1>${esc(dc.Topic)}</h1><div class="desc">${badge(CASE_STATUS, dc.Status)} · القطاع: ${esc(dc.SectorName)}</div></div>
+      <a class="btn ghost" href="#/decisions">← رجوع</a></div>
+      <div class="grid cols-2 mb">
+        <div class="card" style="background:var(--ok-bg)"><h3>رأي القطاع</h3><p>${esc(dc.SectorPosition || '—')}</p><div class="soft">${esc(dc.SectorJustification || '')}</div></div>
+        <div class="card" style="background:var(--info-bg)"><h3>رأي فريق التخطيط</h3><p>${esc(dc.PlanningPosition || '—')}</p><div class="soft">${esc(dc.PlanningJustification || '')}</div></div>
+      </div>
+      <div class="card mb"><dl class="kv"><dt>الأثر</dt><dd>${esc(dc.Impact || '—')}</dd><dt>التوصية</dt><dd>${esc(dc.Recommendation || '—')}</dd></dl></div>
+      ${decisions.length ? `<div class="card mb"><h3>القرار الصادر</h3>${decisions.map((d) => `<div class="item"><b>${DECISION_LABEL[d.Decision] || d.Decision}</b><div class="muted">${esc(d.Comment || '')}</div><div class="soft" style="font-size:11.5px">${esc(d.DecidedByName || '')} · ${fmtDT(d.DecidedAt)}</div></div>`).join('')}</div>` : ''}
+      ${canDecide ? `<div class="card mb"><h3>إصدار القرار التنفيذي</h3>
+        <div class="btn-row mb">
+          <button class="btn purple" data-act="decide" data-id="${id}" data-d="APPROVE_SECTOR">اعتماد رأي القطاع</button>
+          <button class="btn purple" data-act="decide" data-id="${id}" data-d="APPROVE_PLANNING">اعتماد توصية التخطيط</button>
+          <button class="btn" data-act="decide" data-id="${id}" data-d="REQUEST_MODIFICATION">طلب تعديل</button>
+          <button class="btn" data-act="decide" data-id="${id}" data-d="OTHER">توجيه آخر</button>
+        </div></div>` : ''}
+      <div class="card"><h3>السجل الزمني</h3><div class="timeline">${(timeline || []).map(tlItem).join('') || emptyBox('لا يوجد سجل')}</div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+function tlItem(t) { return `<div class="tl-item"><div class="tt">${esc(t.Event)}</div>${t.Detail ? `<div class="td">${esc(t.Detail)}</div>` : ''}<div class="tm">${esc(t.UserName || '')} · ${fmtDT(t.CreatedAt)}</div></div>`; }
+
+// ============ OFFSITE ============
+async function viewOffsite() {
+  shell('offsite', 'Offsite Planning Room');
+  try {
+    const o = await GET('/api/offsite?cycleId=' + S.cycleId);
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="page-head"><div><h1>غرفة تخطيط الـOffsite</h1><div class="desc">مخرجات تنفيذية جاهزة للنقاش</div></div>
+        <div class="btn-row"><button class="btn" data-act="collect-offsite">↻ تجميع العناصر المحددة</button>
+        <button class="btn primary" data-act="add-offsite">＋ موضوع</button></div></div>
+      <div class="grid cols-3 mb">
+        ${stat('مواضيع النقاش', o.topics.length, '🗓️')}
+        ${stat('مبادرات محددة', o.flaggedInitiatives.length, '⭐')}
+        ${stat('تحديات محددة', o.flaggedChallenges.length, '⚠️')}
+      </div>
+      <div class="card">${o.topics.length ? o.topics.map(offsiteTopic).join('') : emptyBox('لا توجد مواضيع — استخدم «تجميع العناصر المحددة»')}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+function offsiteTopic(t) {
+  const src = { INITIATIVE: 'مبادرة', CHALLENGE: 'تحدٍّ', DECISION: 'قرار', MANUAL: 'يدوي' }[t.Source] || t.Source;
+  return `<div class="item"><div class="it-head"><div><h4>${esc(t.Topic)} <span class="badge p">${src}</span> ${badge({ PROPOSED: ['مقترح', 'n'], DISCUSSED: ['نوقش', 'b'], DECIDED: ['تم القرار', 'g'] }, t.Status)}</h4>
+    <div class="soft" style="font-size:12.5px">${esc(t.Background || '')}</div>
+    ${t.FinalDecision ? `<div class="mt"><b>القرار النهائي:</b> ${esc(t.FinalDecision)} ${t.ActionOwnerName ? '· المالك: ' + esc(t.ActionOwnerName) : ''} ${t.DueDate ? '· ' + fmtDate(t.DueDate) : ''}</div>` : ''}</div>
+    ${can('offsite.manage') ? `<button class="btn sm purple" data-act="offsite-decide" data-id="${t.Id}">تسجيل قرار</button>` : ''}</div></div>`;
+}
+
+// ============ REPORTS ============
+async function viewReports() {
+  shell('reports', 'التقارير');
+  try {
+    const d = await GET('/api/dashboard/planning?cycleId=' + S.cycleId);
+    const cs = await GET('/api/comments-summary?cycleId=' + S.cycleId);
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="grid cols-4 mb">
+        ${stat('التقدم العام', d.overallProgress + '<small>%</small>', '📈')}
+        ${stat('ملاحظات محلولة', cs.resolved, '✅', 'ok')}
+        ${stat('متأخرات', d.overdue.length, '⏰', d.overdue.length ? 'danger' : 'ok')}
+        ${stat('قرارات مُصعّدة', d.escalatedDecisions, '⚖️')}
+      </div>
+      <div class="card mb"><div class="card-h"><h3>لوحة التخطيط حسب القطاع</h3>
+        <a class="btn sm" data-act="export-offsite" href="javascript:void(0)">⬇︎ تصدير بيانات الـOffsite (JSON)</a></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>القطاع</th><th>الحالة</th><th>أهداف</th><th>مبادرات</th><th>ملاحظات مفتوحة</th></tr></thead><tbody>
+        ${d.sectors.map((s) => `<tr><td><b>${esc(s.SectorName)}</b></td><td>${badge(PLAN_STATUS, s.Status)}</td><td class="num">${s.Objectives}</td><td class="num">${s.Initiatives}</td><td class="num">${s.OpenComments}</td></tr>`).join('')}
+        </tbody></table></div></div>
+      ${d.overdue.length ? `<div class="card"><div class="card-h"><h3>عناصر متأخرة</h3></div>${d.overdue.map((o) => `<div class="row-between item" style="padding:10px 14px"><b>${esc(o.SectorName)}</b><span class="badge r">تجاوز ${fmtDate(o.SubmissionDeadline)}</span></div>`).join('')}</div>` : ''}`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ ADMIN ============
+async function viewAdmin() {
+  shell('admin', 'الإدارة');
+  try {
+    const [{ users }, { emails }] = await Promise.all([GET('/api/admin/users'), GET('/api/admin/emails')]);
+    setView(`<div class="page-head"><div><h1>الإدارة</h1><div class="desc">المستخدمون، طابور البريد، والتذكيرات</div></div>
+      <div class="btn-row"><button class="btn" data-act="run-reminders">▶ تشغيل التذكيرات الآن</button><button class="btn" data-act="flush-emails">▶ معالجة طابور البريد</button></div></div>
+      <div class="card mb"><div class="card-h"><h3>المستخدمون (${users.length})</h3></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>الاسم</th><th>المستخدم</th><th>القطاع</th><th>الأدوار</th><th>الحالة</th></tr></thead><tbody>
+        ${users.map((u) => `<tr><td><b>${esc(u.NameAr)}</b></td><td class="soft">${esc(u.Username)}</td><td>${esc(u.SectorName || '—')}</td><td>${esc(u.Roles || '')}</td><td>${u.IsActive ? '<span class="badge g">نشط</span>' : '<span class="badge n">معطّل</span>'}</td></tr>`).join('')}
+        </tbody></table></div></div>
+      <div class="card"><div class="card-h"><h3>طابور البريد (Email Queue)</h3><span class="sub">آخر ${emails.length}</span></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>إلى</th><th>الموضوع</th><th>الحالة</th><th>محاولات</th><th>التاريخ</th></tr></thead><tbody>
+        ${emails.map((e) => `<tr><td class="soft">${esc(e.ToAddress)}</td><td>${esc(e.Subject)}</td><td>${badge({ PENDING: ['معلّق', 'w'], PROCESSING: ['قيد المعالجة', 'b'], SENT: ['أُرسل', 'g'], FAILED: ['فشل', 'r'] }, e.Status)}</td><td class="num">${e.RetryCount}</td><td class="soft">${fmtDT(e.CreatedAt)}</td></tr>`).join('') || `<tr><td colspan="5">${emptyBox('طابور فارغ')}</td></tr>`}
+        </tbody></table></div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ forms / modal ============
+function modal(title, bodyHtml, footHtml, wide) {
+  const back = document.createElement('div');
+  back.className = 'modal-back';
+  back.innerHTML = `<div class="modal ${wide ? 'wide' : ''}"><div class="m-head"><h3>${esc(title)}</h3><button class="close-x" data-close>×</button></div>
+    <div class="m-body">${bodyHtml}</div><div class="m-foot">${footHtml}</div></div>`;
+  document.body.appendChild(back);
+  back.addEventListener('click', (e) => { if (e.target === back || e.target.hasAttribute('data-close')) back.remove(); });
+  return back;
+}
+function fieldHtml(f, val) {
+  const v = val == null ? '' : val;
+  if (f.type === 'textarea') return `<div class="field ${f.req ? 'req' : ''} ${f.full ? 'full' : ''}"><label>${f.label}</label><textarea name="${f.name}">${esc(v)}</textarea></div>`;
+  if (f.type === 'select') return `<div class="field ${f.req ? 'req' : ''}"><label>${f.label}</label><select name="${f.name}"><option value="">—</option>${f.options.map((o) => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></div>`;
+  return `<div class="field ${f.req ? 'req' : ''}"><label>${f.label}</label><input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" /></div>`;
+}
+function openForm(title, fields, values, onSubmit) {
+  const grid = fields.filter((f) => !f.full).map((f) => fieldHtml(f, values[f.name])).join('');
+  const full = fields.filter((f) => f.full).map((f) => fieldHtml(f, values[f.name])).join('');
+  const m = modal(title, `<form id="mform"><div class="form-grid">${grid}</div>${full}</form>`, `<button class="btn primary" data-save>حفظ</button><button class="btn ghost" data-close>إلغاء</button>`, true);
+  m.querySelector('[data-save]').addEventListener('click', async () => {
+    const form = m.querySelector('#mform');
+    const data = {};
+    fields.forEach((f) => { const el = form.querySelector(`[name="${f.name}"]`); let v = el.value; if (f.type === 'number') v = v === '' ? null : Number(v); data[f.name] = v === '' ? null : v; });
+    for (const f of fields) if (f.req && !data[f.name]) return toast('يرجى تعبئة: ' + f.label, true);
+    try { await onSubmit(data); m.remove(); } catch (e) { toast(e.message, true); }
+  });
+}
+
+// entity field configs
+function strategyObjectiveOptions() { return S.strategy.objectives.map((o) => ({ v: o.Id, t: o.NameAr })); }
+function kpiOptions() { return S.strategy.kpis.map((k) => ({ v: k.Id, t: k.NameAr })); }
+function userOptions() { return S.users.map((u) => ({ v: u.Id, t: u.NameAr })); }
+function sectorOptions() { return S.sectors.map((s) => ({ v: s.Id, t: s.NameAr })); }
+
+const ENTITY_FIELDS = {
+  objectives: () => [
+    { name: 'Title', label: 'العنوان', req: true, full: true },
+    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
+    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
+    { name: 'StrategicKpiId', label: 'مؤشر استراتيجي', type: 'select', options: kpiOptions() },
+    { name: 'OwnerUserId', label: 'المالك', type: 'select', options: userOptions() },
+    { name: 'Baseline', label: 'خط الأساس' },
+    { name: 'AnnualTarget', label: 'المستهدف السنوي' },
+    { name: 'MeasurementUnit', label: 'وحدة القياس' },
+    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
+    { name: 'BusinessRationale', label: 'المبرر', type: 'textarea', full: true },
+    { name: 'ExpectedImpact', label: 'الأثر المتوقع', type: 'textarea', full: true },
+  ],
+  initiatives: () => [
+    { name: 'Name', label: 'اسم المبادرة', req: true, full: true },
+    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
+    { name: 'AnnualObjectiveId', label: 'الهدف السنوي المرتبط', type: 'select', options: (window.__objOptions || []) },
+    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
+    { name: 'OwnerUserId', label: 'المالك', type: 'select', options: userOptions() },
+    { name: 'Priority', label: 'الأولوية', type: 'select', options: Object.keys(PRIORITY).map((k) => ({ v: k, t: PRIORITY[k][0] })) },
+    { name: 'StartDate', label: 'البداية', type: 'date' },
+    { name: 'EndDate', label: 'النهاية', type: 'date' },
+    { name: 'Kpi', label: 'المؤشر' },
+    { name: 'Target', label: 'المستهدف' },
+    { name: 'BudgetEstimate', label: 'الميزانية التقديرية', type: 'number' },
+    { name: 'ExpectedOutcome', label: 'المخرج المتوقع', type: 'textarea', full: true },
+    { name: 'Risk', label: 'المخاطر', type: 'textarea', full: true },
+    { name: 'SupportRequired', label: 'الدعم المطلوب', type: 'textarea', full: true },
+  ],
+  challenges: () => [
+    { name: 'Title', label: 'عنوان التحدي', req: true, full: true },
+    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
+    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
+    { name: 'Impact', label: 'الأثر' },
+    { name: 'RootCause', label: 'السبب الجذري' },
+    { name: 'ProposedSolution', label: 'الحل المقترح', type: 'textarea', full: true },
+    { name: 'SupportRequired', label: 'الدعم المطلوب', type: 'textarea', full: true },
+    { name: 'RequiresExecutiveDecision', label: 'يحتاج قرار تنفيذي؟', type: 'select', options: [{ v: 1, t: 'نعم' }, { v: 0, t: 'لا' }] },
+  ],
+};
+
+async function addEntity(kind, planId) {
+  if (kind === 'initiatives') {
+    try { const d = await GET(`/api/plans/${planId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch { window.__objOptions = []; }
+  }
+  const fields = ENTITY_FIELDS[kind]();
+  openForm('إضافة عنصر', fields, {}, async (data) => {
+    await POST(`/api/${kind}`, { ...data, SectorPlanId: planId });
+    toast('تمت الإضافة'); viewSectorPlan(planId);
+  });
+}
+async function editEntity(kind, id) {
+  const it = await GET(`/api/${kind}/${id}`);
+  if (kind === 'initiatives') { try { const d = await GET(`/api/plans/${it.SectorPlanId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch {} }
+  const fields = ENTITY_FIELDS[kind]();
+  openForm('تعديل عنصر', fields, it, async (data) => {
+    await PUT(`/api/${kind}/${id}`, { ...data, RowVersion: it.RowVersion });
+    toast('تم الحفظ'); viewSectorPlan(it.SectorPlanId);
+  });
+}
+
+// ============ global action delegation ============
+document.addEventListener('click', async (e) => {
+  // ripple effect on any button
+  const btn = e.target.closest('.btn');
+  if (btn) {
+    const r = document.createElement('span'); r.className = 'ripple';
+    const rect = btn.getBoundingClientRect(); const size = Math.max(rect.width, rect.height);
+    r.style.width = r.style.height = size + 'px';
+    r.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    r.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(r); setTimeout(() => r.remove(), 600);
+  }
+  const el = e.target.closest('[data-act]');
+  if (!el) { closeMenus(e); return; }
+  const act = el.dataset.act;
+  try { await ACTIONS[act]?.(el, e); } catch (err) { toast(err.message, true); }
+});
+
+const ACTIONS = {
+  login: () => doLogin($('#lu').value, $('#lp').value),
+  quicklogin: (el) => doLogin(el.dataset.u, 'Cst@1234'),
+  logout: async () => { await POST('/api/auth/logout'); S.user = null; location.hash = ''; renderLogin(); },
+  bell: (el, e) => { e.stopPropagation(); toggleNotifs(); },
+  usermenu: () => location.hash = '#/',
+
+  'new-cycle': () => openForm('دورة تخطيط جديدة', [
+    { name: 'Name', label: 'اسم الدورة', req: true, full: true },
+    { name: 'Year', label: 'السنة', type: 'number', req: true },
+    { name: 'StartDate', label: 'البداية', type: 'date' },
+    { name: 'SubmissionDeadline', label: 'آخر موعد تسليم', type: 'date' },
+    { name: 'ReviewDeadline', label: 'آخر موعد مراجعة', type: 'date' },
+    { name: 'OffsiteDate', label: 'موعد الـOffsite', type: 'date' },
+    { name: 'FinalApprovalDate', label: 'الاعتماد النهائي', type: 'date' },
+  ], {}, async (data) => { await POST('/api/cycles', data); toast('أُنشئت الدورة'); await loadReference(); viewPlanList(); }),
+
+  add: (el) => addEntity(el.dataset.kind, Number(el.dataset.plan)),
+  edit: (el) => editEntity(el.dataset.kind, Number(el.dataset.id)),
+  del: async (el) => { if (!confirm('تأكيد الحذف؟')) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); viewSectorPlan(it.SectorPlanId); },
+
+  'submit-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/submit`); toast('أُرسلت الخطة للمراجعة'); viewSectorPlan(Number(el.dataset.id)); },
+  'start-review': async (el) => { await POST(`/api/plans/${el.dataset.id}/start-review`); toast('بدأت المراجعة'); route(); },
+  'return-plan': async (el) => { const reason = prompt('سبب الإعادة للتعديل:'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/return`, { reason }); toast('أُعيدت الخطة'); route(); },
+  'approve-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/approve`); toast('تم اعتماد الخطة ✔'); route(); },
+  'reopen-plan': async (el) => { const reason = prompt('سبب إعادة الفتح:'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/reopen`, { reason }); toast('أُعيد فتح الخطة'); route(); },
+
+  'offsite-flag': async (el) => { await POST(`/api/${el.dataset.kind}/${el.dataset.id}/offsite-flag`, { flag: el.dataset.flag === '1' }); toast('تم التحديث'); route(); },
+  timeline: async (el) => { const { timeline } = await GET(`/api/timeline?entityType=${el.dataset.type}&entityId=${el.dataset.id}`); const { versions } = await GET(`/api/versions?entityType=${el.dataset.type}&entityId=${el.dataset.id}`);
+    modal('السجل الزمني وتاريخ النسخ', `<div class="timeline">${timeline.map(tlItem).join('') || emptyBox('لا يوجد سجل')}</div>
+      ${versions.length ? `<h3 class="mt">تاريخ النسخ</h3><div class="table-wrap"><table class="tbl"><thead><tr><th>الحقل</th><th>قبل</th><th>بعد</th><th>بواسطة</th><th>التاريخ</th></tr></thead><tbody>
+      ${versions.map((v) => `<tr><td>${esc(v.FieldName)}</td><td class="soft">${esc(v.OldValue || '—')}</td><td><b>${esc(v.NewValue || '—')}</b></td><td>${esc(v.ChangedByName || '')}</td><td class="soft">${fmtDT(v.ChangedAt)}</td></tr>`).join('')}</tbody></table></div>` : ''}`,
+      `<button class="btn ghost" data-close>إغلاق</button>`, true); },
+
+  'add-comment': (el) => openForm(`ملاحظة على: ${el.dataset.label}`, [
+    { name: 'fieldRef', label: 'الحقل (اختياري)' }, { name: 'body', label: 'نص الملاحظة', type: 'textarea', req: true, full: true },
+  ], {}, async (data) => { await POST('/api/comments', { planId: Number(el.dataset.plan), entityType: el.dataset.type, entityId: Number(el.dataset.id), fieldRef: data.fieldRef, body: data.body }); toast('أُضيفت الملاحظة'); viewReviewPlan(Number(el.dataset.plan)); }),
+
+  respond: (el) => openForm('الرد على الملاحظة', [{ name: 'body', label: 'ردك', type: 'textarea', req: true, full: true }], {}, async (data) => {
+    await POST(`/api/comments/${el.dataset.id}/respond`, { body: data.body }); toast('تم إرسال الرد'); route();
+  }),
+  cstatus: async (el) => { await POST(`/api/comments/${el.dataset.id}/status`, { status: el.dataset.s }); toast('تم تحديث الحالة'); route(); },
+  escalate: (el) => openForm('تصعيد نقطة اختلاف', [
+    { name: 'topic', label: 'الموضوع', req: true, full: true },
+    { name: 'sectorPosition', label: 'رأي القطاع', type: 'textarea' }, { name: 'planningPosition', label: 'رأي فريق التخطيط', type: 'textarea' },
+    { name: 'impact', label: 'الأثر' }, { name: 'recommendation', label: 'التوصية' },
+  ], {}, async (data) => { await POST(`/api/comments/${el.dataset.id}/escalate`, data); toast('تم التصعيد للإدارة العليا'); route(); }),
+
+  decide: (el) => openForm('إصدار قرار: ' + (DECISION_LABEL[el.dataset.d]), [{ name: 'comment', label: 'تعليق القرار', type: 'textarea', full: true }], {}, async (data) => {
+    await POST(`/api/decisions/${el.dataset.id}/decide`, { decision: el.dataset.d, comment: data.comment }); toast('صدر القرار التنفيذي'); viewDecisionCase(Number(el.dataset.id));
+  }),
+
+  'add-dep': () => openForm('اعتمادية جديدة', [
+    { name: 'RequestingSectorId', label: 'القطاع الطالب', type: 'select', options: sectorOptions(), req: true },
+    { name: 'SupportingSectorId', label: 'القطاع الداعم', type: 'select', options: sectorOptions(), req: true },
+    { name: 'RequiredByDate', label: 'مطلوب بحلول', type: 'date' },
+    { name: 'Description', label: 'الوصف', type: 'textarea', req: true, full: true },
+  ], {}, async (data) => { await POST('/api/dependencies', { ...data, PlanningCycleId: S.cycleId }); toast('أُضيفت الاعتمادية'); viewDependencies(); }),
+
+  'collect-offsite': async () => { const r = await POST('/api/offsite/collect', { cycleId: S.cycleId }); toast(`تم تجميع ${r.created} عنصر`); viewOffsite(); },
+  'add-offsite': () => openForm('موضوع Offsite', [
+    { name: 'Topic', label: 'الموضوع', req: true, full: true }, { name: 'Background', label: 'الخلفية', type: 'textarea', full: true },
+    { name: 'SectorId', label: 'القطاع', type: 'select', options: sectorOptions() },
+    { name: 'Issue', label: 'الإشكالية' }, { name: 'Recommendation', label: 'التوصية' },
+  ], {}, async (data) => { await POST('/api/offsite', { ...data, PlanningCycleId: S.cycleId, Source: 'MANUAL' }); toast('أُضيف الموضوع'); viewOffsite(); }),
+  'offsite-decide': (el) => openForm('تسجيل قرار الـOffsite', [
+    { name: 'DiscussionNotes', label: 'ملاحظات النقاش', type: 'textarea', full: true },
+    { name: 'FinalDecision', label: 'القرار النهائي', type: 'textarea', req: true, full: true },
+    { name: 'ActionOwnerUserId', label: 'مالك الإجراء', type: 'select', options: userOptions() },
+    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
+  ], {}, async (data) => { await POST(`/api/offsite/${el.dataset.id}`, { ...data, Status: 'DECIDED', createAction: true }); toast('سُجّل القرار'); viewOffsite(); }),
+
+  'run-reminders': async () => { const r = await POST('/api/admin/reminders/run'); toast('تم تشغيل التذكيرات'); },
+  'flush-emails': async () => { await POST('/api/admin/emails/flush'); toast('تمت معالجة الطابور'); viewAdmin(); },
+  'export-offsite': async () => { const data = await GET('/api/export/offsite?cycleId=' + S.cycleId); const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'offsite-deck-data.json'; a.click(); toast('تم التصدير'); },
+
+  'notif-read': async (el) => { await POST(`/api/my/notifications/${el.dataset.id}/read`); if (el.dataset.link) location.hash = el.dataset.link.replace(/^\/?#?/, '#'); toggleNotifs(true); refreshNotifDot(); },
+  'notif-readall': async () => { await POST('/api/my/notifications/read-all'); toggleNotifs(true); refreshNotifDot(); toast('تم تعليم الكل كمقروء'); },
+};
+
+// change-based listeners (cycle selector, cycle status)
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'cycleSel') { S.cycleId = Number(e.target.value); route(); }
+  if (e.target.classList.contains('cstatus')) {
+    try { await POST(`/api/cycles/${e.target.dataset.id}/status`, { status: e.target.value }); toast('تم تحديث حالة الدورة'); await loadReference(); }
+    catch (err) { toast(err.message, true); }
+  }
+});
+
+// ============ search ============
+let searchTimer;
+function bindSearch() {
+  const inp = $('#gsearch'); if (!inp) return;
+  inp.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      const q = inp.value.trim(); const box = $('#sres');
+      if (q.length < 2) { box.innerHTML = ''; return; }
+      try {
+        const { results } = await GET('/api/search?q=' + encodeURIComponent(q));
+        box.innerHTML = results.length ? `<div class="search-results">${results.map((r) => {
+          const t = { objective: 'هدف', initiative: 'مبادرة', challenge: 'تحدٍّ', decision: 'قرار', strategy: 'استراتيجية' }[r.type] || r.type;
+          const link = r.type === 'decision' ? `#/decisions/${r.id}` : '#/';
+          return `<a href="${link}"><span class="tag">${t}</span>${esc(r.label)}</a>`;
+        }).join('')}</div>` : `<div class="search-results"><a>لا نتائج</a></div>`;
+      } catch {}
+    }, 250);
+  });
+}
+
+// ============ notifications ============
+async function refreshNotifDot() {
+  try {
+    const { unread } = await GET('/api/my/notifications');
+    const d = $('#notifDot'); if (d) d.innerHTML = unread ? `<span class="badge-dot">${unread}</span>` : '';
+    const bell = d && d.closest('.icon-btn');
+    if (bell && unread) { bell.classList.add('shake'); setTimeout(() => bell.classList.remove('shake'), 900); }
+  } catch {}
+}
+let notifOpen = false;
+async function toggleNotifs(forceClose) {
+  const wrap = $('#notifDrop'); if (!wrap) return;
+  if (forceClose || notifOpen) { wrap.innerHTML = ''; notifOpen = false; return; }
+  const { notifications, unread } = await GET('/api/my/notifications');
+  wrap.innerHTML = `<div class="dropdown"><div class="dh"><b>الإشعارات</b>${unread ? `<button class="btn sm ghost" data-act="notif-readall">تعليم الكل كمقروء</button>` : ''}</div>
+    ${notifications.length ? notifications.map((n) => `<div class="notif ${n.IsRead ? '' : 'unread'}" data-act="notif-read" data-id="${n.Id}" data-link="${esc(n.Link || '')}">
+      <div class="nd ${n.IsRead ? 'read' : ''}"></div><div><div class="nt">${esc(n.Title)}</div><div class="nb">${esc(n.Body || '')}</div><div class="nc">${fmtDT(n.CreatedAt)}</div></div></div>`).join('') : `<div class="notif">لا إشعارات</div>`}
+  </div>`;
+  notifOpen = true;
+}
+function closeMenus(e) {
+  if (notifOpen && !e.target.closest('#notifDrop') && !e.target.closest('[data-act="bell"]')) toggleNotifs(true);
+  const sres = $('#sres'); if (sres && !e.target.closest('.search-box')) sres.innerHTML = '';
+}
+
+</script>
