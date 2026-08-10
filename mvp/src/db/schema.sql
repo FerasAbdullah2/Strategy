@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS SectorPlans (
   SectorId          INTEGER NOT NULL REFERENCES Sectors(Id),
   Status            TEXT NOT NULL DEFAULT 'DRAFT',  -- DRAFT, SUBMITTED, UNDER_REVIEW, RETURNED, APPROVED
   CurrentRound      INTEGER NOT NULL DEFAULT 0,
+  RaisedToOwner     INTEGER NOT NULL DEFAULT 0,     -- coordinator raised it for the owner to approve
   SubmittedAt       TEXT,
   SubmittedBy       INTEGER REFERENCES Users(Id),
   ApprovedAt        TEXT,

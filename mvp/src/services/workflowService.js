@@ -32,6 +32,14 @@ function executives() {
       WHERE u.IsActive = 1 AND r.Code = 'EXECUTIVE'`
   );
 }
+function sectorOwners(sectorId) {
+  return db.all(
+    `SELECT DISTINCT u.Id, u.Email, u.NameAr FROM Users u
+       JOIN UserRoles ur ON ur.UserId = u.Id JOIN Roles r ON r.Id = ur.RoleId
+      WHERE u.IsActive = 1 AND u.SectorId = ? AND r.Code = 'SECTOR_OWNER'`,
+    [sectorId]
+  );
+}
 function sectorUsers(sectorId) {
   return db.all(
     `SELECT DISTINCT u.Id, u.Email, u.NameAr FROM Users u
@@ -65,6 +73,7 @@ function submitPlan(planId, actor, ip) {
     db.update('SectorPlans', planId, {
       Status: 'SUBMITTED',
       CurrentRound: round,
+      RaisedToOwner: 0,
       SubmittedAt: new Date().toISOString(),
       SubmittedBy: actor.id,
       UpdatedAt: new Date().toISOString(),
@@ -107,7 +116,7 @@ function returnPlan(planId, actor, ip, reason) {
     throw new HttpError(409, 'لا يمكن إعادة الخطة في حالتها الحالية');
   }
   db.transaction(() => {
-    db.update('SectorPlans', planId, { Status: 'RETURNED', UpdatedAt: new Date().toISOString(), UpdatedBy: actor.id, RowVersion: plan.RowVersion + 1 });
+    db.update('SectorPlans', planId, { Status: 'RETURNED', RaisedToOwner: 0, UpdatedAt: new Date().toISOString(), UpdatedBy: actor.id, RowVersion: plan.RowVersion + 1 });
     db.run(`UPDATE ReviewRounds SET Status='CLOSED', ClosedAt=datetime('now') WHERE SectorPlanId=? AND Status='OPEN'`, [planId]);
   });
   audit.log({ userId: actor.id, action: 'RETURN', entityType: 'SectorPlan', entityId: planId, newValue: reason, ip });
@@ -145,6 +154,36 @@ function approvePlan(planId, actor, ip) {
   audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: 'تم اعتماد خطة القطاع', userId: actor.id });
   notify.emit('APPROVAL', { recipients: sectorUsers(plan.SectorId), entityType: 'SectorPlan', entityId: planId, ctx: { subject: `خطة قطاع ${sectorName(plan.SectorId)}` }, link: `/#/plan/${planId}` });
   return db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
+}
+
+/** Coordinator raises the plan to the sector owner for approval. */
+function raisePlan(planId, actor, ip) {
+  const plan = requirePlan(planId);
+  if (plan.SectorId !== actor.sectorId && !actor.permissions.includes('plan.view.all')) {
+    throw new HttpError(403, 'لا تملك صلاحية رفع خطة قطاع آخر');
+  }
+  if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw new HttpError(409, 'لا يمكن الرفع في حالة الخطة الحالية');
+  const objCount = db.one('SELECT COUNT(*) AS n FROM AnnualObjectives WHERE SectorPlanId = ? AND IsDeleted = 0', [planId]).n;
+  if (objCount === 0) throw new HttpError(422, 'لا يمكن الرفع بدون مؤشرات في الخطة');
+
+  db.update('SectorPlans', planId, { RaisedToOwner: 1, UpdatedAt: new Date().toISOString(), UpdatedBy: actor.id, RowVersion: plan.RowVersion + 1 });
+  audit.log({ userId: actor.id, action: 'RAISE', entityType: 'SectorPlan', entityId: planId, ip });
+  audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: 'رفع المنسق الخطة لمسؤول القطاع للاعتماد', userId: actor.id });
+  const owners = sectorOwners(plan.SectorId);
+  notify.emit('RAISED', { recipients: owners, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: `/#/myplan` });
+  owners.forEach((r) => notify.createTask({ userId: r.Id, type: 'APPROVE_PLAN', title: 'اعتماد وإرسال خطة القطاع (مرفوعة من المنسق)', entityType: 'SectorPlan', entityId: planId, priority: 'HIGH' }));
+  return db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
+}
+
+/** Planning shares/hands the plan to the sector to complete it. */
+function sharePlan(planId, actor, ip) {
+  const plan = requirePlan(planId);
+  const recips = sectorUsers(plan.SectorId);
+  notify.emit('SHARED', { recipients: recips, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: `/#/myplan` });
+  recips.forEach((r) => notify.createTask({ userId: r.Id, type: 'MODIFY', title: 'مراجعة واستكمال خطة القطاع (مشاركة من فريق التخطيط)', entityType: 'SectorPlan', entityId: planId, priority: 'MEDIUM' }));
+  audit.log({ userId: actor.id, action: 'SHARE', entityType: 'SectorPlan', entityId: planId, ip });
+  audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: 'شارك فريق التخطيط الخطة مع القطاع', userId: actor.id });
+  return { ok: true, shared: recips.length };
 }
 
 /** Reopen an approved plan through an official action (section 45). */
@@ -283,8 +322,8 @@ function shortEntity(entityType, entityId) {
 }
 
 module.exports = {
-  submitPlan, startReview, returnPlan, approvePlan, reopenPlan,
+  submitPlan, startReview, returnPlan, approvePlan, reopenPlan, raisePlan, sharePlan,
   addComment, respondComment, setCommentStatus,
   escalateComment, decide,
-  planningTeam, executives, sectorUsers,
+  planningTeam, executives, sectorUsers, sectorOwners,
 };

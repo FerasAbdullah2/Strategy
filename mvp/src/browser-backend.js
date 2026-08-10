@@ -30,7 +30,7 @@
   };
   const ROLE_PERMS = {
     SYSTEM_ADMIN: Object.keys(PERMS),
-    PLANNING_ADMIN: ['cycle.manage', 'strategy.manage', 'plan.view.all', 'review.comment', 'review.resolve', 'review.return', 'plan.approve', 'escalation.manage', 'offsite.manage', 'reports.view'],
+    PLANNING_ADMIN: ['cycle.manage', 'strategy.manage', 'plan.view.all', 'plan.edit', 'review.comment', 'review.resolve', 'review.return', 'plan.approve', 'escalation.manage', 'offsite.manage', 'reports.view'],
     PLANNING_REVIEWER: ['plan.view.all', 'review.comment', 'review.resolve', 'reports.view'],
     SECTOR_OWNER: ['plan.view.own', 'plan.edit', 'plan.submit', 'reports.view'],
     SECTOR_COORDINATOR: ['plan.view.own', 'plan.edit', 'reports.view'],
@@ -146,6 +146,8 @@
   const planningTeam = () => where('Users', (u) => u.IsActive && roleCodes(u.Id).some((r) => ['PLANNING_ADMIN', 'PLANNING_REVIEWER'].includes(r)));
   const executives = () => where('Users', (u) => u.IsActive && roleCodes(u.Id).includes('EXECUTIVE'));
   const sectorUsers = (sid) => where('Users', (u) => u.IsActive && u.SectorId === sid);
+  const sectorOwners = (sid) => where('Users', (u) => u.IsActive && u.SectorId === sid && roleCodes(u.Id).includes('SECTOR_OWNER'));
+  const sectorCoordinators = (sid) => where('Users', (u) => u.IsActive && u.SectorId === sid && roleCodes(u.Id).includes('SECTOR_COORDINATOR'));
   const latestCycleId = () => { const cs = where('PlanningCycles', (c) => !c.IsDeleted).sort((a, b) => b.Id - a.Id); return cs.length ? cs[0].Id : null; };
 
   // audit / timeline / versions
@@ -168,6 +170,8 @@
     FINAL_APPROVAL: (c) => ['اعتماد الخطة النهائية', 'تم اعتماد الخطة النهائية لدورة ' + c.cycleName + '.'],
     DEADLINE_REMINDER: (c) => ['تذكير بموعد', c.subject],
     DECISION_REQUIRED: (c) => ['قرار مطلوب', 'يوجد قرار مطلوب: ' + c.subject + '.'],
+    RAISED: (c) => ['خطة القطاع بانتظار اعتمادك', 'رفع منسق قطاع ' + c.sectorName + ' الخطة لاعتمادها وإرسالها للمراجعة.'],
+    SHARED: (c) => ['تحديث على خطة قطاعكم', 'قام فريق التخطيط بتحديث/مشاركة خطة قطاع ' + c.sectorName + '. يرجى المراجعة والاستكمال.'],
   };
   function emit(event, opts) {
     const [title, body] = TMPL[event](opts.ctx || {});
@@ -370,14 +374,29 @@
     if (action === 'submit') { requirePerm(P('plan.submit'), 'plan.submit');
       if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن إرسال الخطة إلا وهي مسودة أو مُعادة');
       if (where('AnnualObjectives', (o) => o.SectorPlanId === planId && !o.IsDeleted).length === 0) throw err(422, 'لا يمكن إرسال خطة بدون أهداف سنوية');
-      const round = plan.CurrentRound + 1; Object.assign(plan, { Status: 'SUBMITTED', CurrentRound: round, SubmittedAt: nowIso(), SubmittedBy: user.id, RowVersion: (plan.RowVersion || 1) + 1 });
+      const round = plan.CurrentRound + 1; Object.assign(plan, { Status: 'SUBMITTED', CurrentRound: round, SubmittedAt: nowIso(), SubmittedBy: user.id, RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 });
       insert('ReviewRounds', { SectorPlanId: planId, RoundNumber: round, Status: 'OPEN', OpenedAt: nowIso() });
       audit(user.id, 'SUBMIT', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم إرسال الخطة للمراجعة (جولة ' + round + ')', null, user.id);
       const t = planningTeam(); emit('SUBMISSION', { recipients: t, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/review/' + planId }); t.forEach((r) => mkTask(r.Id, 'REVIEW', 'مراجعة خطة قطاع ' + sectorName(plan.SectorId), 'SectorPlan', planId, 'HIGH')); return plan; }
     if (action === 'start-review') { requirePerm(P('review.resolve'), 'review.resolve'); if (plan.Status !== 'SUBMITTED') throw err(409, 'الخطة ليست في حالة مُرسلة'); Object.assign(plan, { Status: 'UNDER_REVIEW', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REVIEW_START', 'SectorPlan', planId); timeline('SectorPlan', planId, 'بدأت المراجعة', null, user.id); return plan; }
-    if (action === 'return') { requirePerm(P('review.return'), 'review.return'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن إعادة الخطة في حالتها الحالية'); Object.assign(plan, { Status: 'RETURNED', RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); audit(user.id, 'RETURN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'أُعيدت الخطة للتعديل', body.reason, user.id); const su = sectorUsers(plan.SectorId); emit('RETURNED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); su.forEach((r) => mkTask(r.Id, 'MODIFY', 'تعديل خطة القطاع بناءً على الملاحظات', 'SectorPlan', planId, 'HIGH')); return plan; }
+    if (action === 'return') { requirePerm(P('review.return'), 'review.return'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن إعادة الخطة في حالتها الحالية'); Object.assign(plan, { Status: 'RETURNED', RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); audit(user.id, 'RETURN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'أُعيدت الخطة للتعديل', body.reason, user.id); const su = sectorUsers(plan.SectorId); emit('RETURNED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); su.forEach((r) => mkTask(r.Id, 'MODIFY', 'تعديل خطة القطاع بناءً على الملاحظات', 'SectorPlan', planId, 'HIGH')); return plan; }
     if (action === 'approve') { requirePerm(P('plan.approve'), 'plan.approve'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن اعتماد خطة لم تُرسل للمراجعة'); const blocking = where('ReviewComments', (rc) => rc.SectorPlanId === planId && !rc.IsDeleted && ['OPEN', 'DISPUTED', 'ESCALATED'].includes(rc.Status)).length; if (blocking) throw err(422, 'لا يمكن الاعتماد وهناك ' + blocking + ' ملاحظة غير محلولة/مُصعّدة'); Object.assign(plan, { Status: 'APPROVED', ApprovedAt: nowIso(), ApprovedBy: user.id, RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); doneTasks('SectorPlan', planId); audit(user.id, 'APPROVE', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم اعتماد خطة القطاع', null, user.id); emit('APPROVAL', { recipients: sectorUsers(plan.SectorId), entityType: 'SectorPlan', entityId: planId, ctx: { subject: 'خطة قطاع ' + sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); return plan; }
     if (action === 'reopen') { requirePerm(P('plan.approve'), 'plan.approve'); if (plan.Status !== 'APPROVED') throw err(409, 'لا يمكن إعادة الفتح إلا لخطة معتمدة'); Object.assign(plan, { Status: 'RETURNED', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REOPEN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'إعادة فتح رسمية للخطة', body.reason, user.id); return plan; }
+    if (action === 'raise') {
+      P('plan.edit'); if (plan.SectorId !== user.sectorId && !user.permissions.includes('plan.view.all')) throw err(403, 'لا تملك صلاحية رفع خطة قطاع آخر');
+      if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن الرفع في حالة الخطة الحالية');
+      if (where('AnnualObjectives', (o) => o.SectorPlanId === planId && !o.IsDeleted).length === 0) throw err(422, 'لا يمكن الرفع بدون مؤشرات في الخطة');
+      Object.assign(plan, { RaisedToOwner: 1, RowVersion: (plan.RowVersion || 1) + 1 });
+      audit(user.id, 'RAISE', 'SectorPlan', planId); timeline('SectorPlan', planId, 'رفع المنسق الخطة لمسؤول القطاع للاعتماد', null, user.id);
+      const owners = sectorOwners(plan.SectorId); emit('RAISED', { recipients: owners, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/myplan' });
+      owners.forEach((r) => mkTask(r.Id, 'APPROVE_PLAN', 'اعتماد وإرسال خطة القطاع (مرفوعة من المنسق)', 'SectorPlan', planId, 'HIGH')); return plan;
+    }
+    if (action === 'share') {
+      P('plan.view.all'); const su = sectorUsers(plan.SectorId);
+      emit('SHARED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/myplan' });
+      su.forEach((r) => mkTask(r.Id, 'MODIFY', 'مراجعة واستكمال خطة القطاع (مشاركة من فريق التخطيط)', 'SectorPlan', planId, 'MEDIUM'));
+      audit(user.id, 'SHARE', 'SectorPlan', planId); timeline('SectorPlan', planId, 'شارك فريق التخطيط الخطة مع القطاع', null, user.id); return { ok: true, shared: su.length };
+    }
     throw err(404, 'إجراء غير معروف');
   }
 
@@ -414,7 +433,7 @@
     const c = ENT[name]; const payload = pick(data, c.fields);
     if (c.scope === 'plan') {
       const planId = Number(data.SectorPlanId); const plan = find('SectorPlans', (p) => p.Id === planId); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
-      if (name === 'objectives') { const acc = assertObj(plan, user, 'create'); payload.Origin = acc.owns ? 'SECTOR' : 'PLANNING'; }
+      if (name === 'objectives') { assertObj(plan, user, 'create'); payload.Origin = (canPrepare(user) && data.Origin === 'PLANNING') ? 'PLANNING' : 'SECTOR'; }
       else assertEditable(planId, user);
       payload.SectorPlanId = planId; payload.SectorId = plan.SectorId;
     } else { payload.PlanningCycleId = Number(data.PlanningCycleId); }

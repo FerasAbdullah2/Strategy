@@ -30,6 +30,8 @@ const TEMPLATES = {
   FINAL_APPROVAL:      (c) => ({ title: 'اعتماد الخطة النهائية', body: `تم اعتماد الخطة النهائية لدورة ${c.cycleName}.` }),
   DEADLINE_REMINDER:   (c) => ({ title: 'تذكير بموعد', body: c.subject }),
   DECISION_REQUIRED:   (c) => ({ title: 'قرار مطلوب', body: `يوجد قرار مطلوب: ${c.subject}.` }),
+  RAISED:              (c) => ({ title: 'خطة القطاع بانتظار اعتمادك', body: `رفع منسق قطاع ${c.sectorName} الخطة لاعتمادها وإرسالها للمراجعة.` }),
+  SHARED:              (c) => ({ title: 'تحديث على خطة قطاعكم', body: `قام فريق التخطيط بتحديث/مشاركة خطة قطاع ${c.sectorName}. يرجى المراجعة والاستكمال.` }),
 };
 
 /**

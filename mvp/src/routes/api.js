@@ -253,6 +253,10 @@ on('POST', '/api/plans/:id/approve', { permission: 'plan.approve' }, async (ctx)
   workflow.approvePlan(Number(ctx.params.id), ctx.user, ctx.ip));
 on('POST', '/api/plans/:id/reopen', { permission: 'plan.approve' }, async (ctx) =>
   workflow.reopenPlan(Number(ctx.params.id), ctx.user, ctx.ip, ctx.body && ctx.body.reason));
+on('POST', '/api/plans/:id/raise', { permission: 'plan.edit' }, async (ctx) =>
+  workflow.raisePlan(Number(ctx.params.id), ctx.user, ctx.ip));
+on('POST', '/api/plans/:id/share', { permission: 'plan.view.all' }, async (ctx) =>
+  workflow.sharePlan(Number(ctx.params.id), ctx.user, ctx.ip));
 
 // ==================== PLANNING ITEMS (CRUD) ====================
 // Objectives may be edited by the sector (plan.edit) OR prepared by planning

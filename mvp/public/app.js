@@ -472,26 +472,28 @@ async function viewSectorPlan(planId) {
   shell('sectors', 'خطة القطاع');
   try {
     const d = await GET(`/api/plans/${planId}`);
-    // Planning prepares indicators (assigned) while the plan is still editable.
-    const canPrep = d.stats.editable && can('strategy.manage');
-    const objCaps = { edit: canPrep, del: canPrep };
+    const canPrep = d.stats.editable && can('strategy.manage');   // assign indicators
+    const canFull = d.stats.editable && can('plan.edit');         // full CRUD (planning admin)
+    const canShare = d.stats.editable && can('plan.view.all');    // hand plan to the sector
+    const objCaps = { edit: canPrep || canFull, del: canPrep || canFull };
+    const fullCaps = { edit: canFull, del: canFull };
     setView(`
       <div class="page-head"><div><h1>${esc(d.plan.SectorName)} — ${esc(d.plan.CycleName)}</h1>
-        <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة المراجعة ${d.plan.CurrentRound} · اكتمال ${d.stats.completion}%</div></div>
-        <div class="btn-row">${workflowButtons(d.plan)}</div></div>
-      ${canPrep ? `<div class="banner info mb"><span class="bi">🧭</span><div><b>وضع تجهيز المؤشرات</b><div class="soft">أضِف المؤشرات المُسندة لهذا القطاع الآن؛ سيقوم القطاع بتعبئة خط الأساس والمستهدف وإضافة ما يلزم.</div></div></div>` : ''}
+        <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة المراجعة ${d.plan.CurrentRound} · اكتمال ${d.stats.completion}% ${d.plan.RaisedToOwner ? '· <span class="badge w">مرفوعة لمسؤول القطاع</span>' : ''}</div></div>
+        <div class="btn-row">${canShare ? `<button class="btn" data-act="share-plan" data-id="${planId}">🤝 مشاركة مع القطاع</button>` : ''}${workflowButtons(d.plan)}</div></div>
+      ${canFull ? `<div class="banner info mb"><span class="bi">🛠️</span><div><b>صلاحية كاملة على خطة القطاع</b><div class="soft">يمكنك إسناد المؤشرات والإضافة والتعديل والحذف على كل عناصر الخطة، ومشاركتها مع القطاع لاستكمالها.</div></div></div>` : ''}
       <div class="grid cols-4 mb">
         ${stat('اكتمال الخطة', d.stats.completion + '<small>%</small>', '🧭')}
         ${stat('المؤشرات', d.stats.objectives, '📊')}
         ${stat('عليها ملاحظات', d.stats.itemsWithNotes, '💬', d.stats.itemsWithNotes ? 'warn' : '')}
         ${stat('مواءمة استراتيجية', d.stats.alignedObjectives + '/' + d.stats.objectives, '🎯')}
       </div>
-      <div class="card mb"><div class="card-h"><h3>المؤشرات / الأهداف السنوية</h3>${canPrep ? `<button class="btn sm primary" data-act="add-indicator" data-plan="${planId}">＋ مؤشر مُسند</button>` : ''}</div>
+      <div class="card mb"><div class="card-h"><h3>المؤشرات / الأهداف السنوية</h3><div class="btn-row">${canPrep ? `<button class="btn sm primary" data-act="add-indicator" data-plan="${planId}">＋ مؤشر مُسند</button>` : ''}${canFull ? `<button class="btn sm" data-act="add" data-kind="objectives" data-plan="${planId}">＋ هدف</button>` : ''}</div></div>
         <div>${d.objectives.map((o) => itemCard('objectives', o, objCaps)).join('') || emptyBox('لا توجد مؤشرات بعد')}</div></div>
-      <div class="card mb"><div class="card-h"><h3>المبادرات</h3></div>
-        <div>${d.initiatives.map((o) => itemCard('initiatives', o, false)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
-      <div class="card"><div class="card-h"><h3>التحديات</h3></div>
-        <div>${d.challenges.map((o) => itemCard('challenges', o, false)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
+      <div class="card mb"><div class="card-h"><h3>المبادرات</h3>${canFull ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
+        <div>${d.initiatives.map((o) => itemCard('initiatives', o, fullCaps)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
+      <div class="card"><div class="card-h"><h3>التحديات</h3>${canFull ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
+        <div>${d.challenges.map((o) => itemCard('challenges', o, fullCaps)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
   } catch (e) { setView(errorBox(e)); }
 }
 
@@ -513,28 +515,46 @@ async function viewMyPlan() {
     const untargeted = d.objectives.filter((o) => !o.AnnualTarget).length;
     const planId = mine.PlanId;
 
-    // status-driven guidance banner + primary action
+    const isOwner = can('plan.submit');           // مسؤول القطاع
+    const isCoord = can('plan.edit') && !isOwner;  // منسق القطاع
+    const raised = !!p.RaisedToOwner;
+    const role = isOwner ? 'مسؤول القطاع' : (isCoord ? 'منسق القطاع' : 'مشاهد');
+
+    // status- and role-driven guidance banner + primary action
     let banner, cls;
     if (p.Status === 'SUBMITTED' || p.Status === 'UNDER_REVIEW') { cls = 'info'; banner = { icon: '🔍', title: 'خطتك قيد المراجعة لدى فريق التخطيط', desc: 'لا يمكن التعديل الآن. سيصلك إشعار عند وجود ملاحظات أو عند الاعتماد.' }; }
-    else if (p.Status === 'APPROVED') { cls = 'ok'; banner = { icon: '✅', title: 'تم اعتماد خطتك', desc: 'خطة القطاع معتمدة. شكرًا لكم.' }; }
-    else if (p.Status === 'RETURNED') { cls = 'warn'; banner = { icon: '↩️', title: 'أُعيدت خطتك للتعديل', desc: 'عالِج ملاحظات فريق التخطيط أدناه، ثم أعد إرسال الخطة.' }; }
-    else { cls = 'info'; banner = { icon: '📝', title: 'جهّز خطة قطاعك', desc: 'عبّئ المؤشرات المُسندة (خط الأساس والمستهدف)، أضِف ما يلزم من مبادرات وتحديات، ثم اعتمد وأرسل.' }; }
+    else if (p.Status === 'APPROVED') { cls = 'ok'; banner = { icon: '✅', title: 'تم اعتماد خطتك', desc: 'خطة القطاع معتمدة واعتُمدت من فريق التخطيط. شكرًا لكم.' }; }
+    else { // DRAFT / RETURNED — role-specific instructions
+      const ret = p.Status === 'RETURNED';
+      if (isCoord) {
+        cls = raised ? 'ok' : (ret ? 'warn' : 'info');
+        banner = raised
+          ? { icon: '⏳', title: 'تم رفع الخطة لمسؤول القطاع', desc: 'بانتظار اعتماد مسؤول القطاع وإرسالها لفريق التخطيط.' }
+          : { icon: ret ? '↩️' : '📝', title: ret ? 'أُعيدت الخطة للتعديل' : 'جهّز خطة قطاعك', desc: (ret ? 'عالِج ملاحظات فريق التخطيط أدناه، ' : '') + 'عبّئ المؤشرات (خط الأساس والمستهدف) وأضِف ما يلزم، ثم اضغط «رفع للمسؤول» لاعتمادها.' };
+      } else if (isOwner) {
+        cls = ret ? 'warn' : 'info';
+        banner = { icon: ret ? '↩️' : '📋', title: ret ? 'أُعيدت الخطة للتعديل' : 'راجع الخطة واعتمدها', desc: (raised ? 'رفعها المنسق لاعتمادك. ' : '') + (ret ? 'عالِج ملاحظات فريق التخطيط أدناه، ' : '') + 'ثم اعتمد الخطة وأرسلها لفريق التخطيط.' };
+      } else { cls = 'info'; banner = { icon: '👁️', title: 'عرض خطة القطاع', desc: 'لديك صلاحية اطّلاع فقط.' }; }
+    }
 
     const steps = [
       { n: '1', t: 'تعبئة المؤشرات', done: d.objectives.length > 0 && untargeted === 0 },
       { n: '2', t: 'المبادرات', done: d.initiatives.length > 0 },
-      { n: '3', t: 'التحديات', done: true },
+      { n: '3', t: 'المراجعة الداخلية', done: raised || isOwner },
       { n: '4', t: 'الإرسال', done: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(p.Status) },
     ];
 
-    const primary = canSubmit && d.stats.editable
-      ? `<button class="btn primary lg" data-act="submit-plan" data-id="${planId}">📤 اعتماد وإرسال للمراجعة</button>`
-      : (editable && !can('plan.submit') ? `<span class="soft" style="font-size:12.5px">بعد التعبئة، يعتمد مسؤول القطاع الخطة ويرسلها.</span>` : '');
+    let primary = '';
+    if (isOwner && d.stats.editable) primary = `<button class="btn primary lg" data-act="submit-plan" data-id="${planId}">📤 ${raised ? 'اعتماد وإرسال (مرفوعة من المنسق)' : 'اعتماد وإرسال للمراجعة'}</button>`;
+    else if (isCoord && d.stats.editable) primary = raised
+      ? `<span class="badge g" style="font-size:12.5px;padding:8px 14px">✓ تم الرفع للمسؤول — بانتظار الاعتماد</span>`
+      : `<button class="btn purple lg" data-act="raise-plan" data-id="${planId}">⬆️ رفع للمسؤول للاعتماد</button>`;
 
     setView(`
       <div class="banner ${cls} big mb"><span class="bi">${banner.icon}</span>
         <div style="flex:1"><b>${esc(banner.title)}</b><div class="soft">${esc(banner.desc)}</div></div>
-        <div>${badge(PLAN_STATUS, p.Status)}</div></div>
+        <div class="center">${badge(PLAN_STATUS, p.Status)}<div class="soft" style="font-size:11px;margin-top:4px">دورك: ${esc(role)}</div></div></div>
+      ${raised && isOwner ? `<div class="banner warn mb"><span class="bi">⬆️</span><div>رفع منسق القطاع الخطة لاعتمادك. راجعها ثم اضغط «اعتماد وإرسال».</div></div>` : ''}
 
       <div class="grid cols-4 mb">
         ${stat('اكتمال خطتي', d.stats.completion + '<small>%</small>', '🧭')}
@@ -700,18 +720,30 @@ function commentThread(c, isSector) {
     <div class="btn-row" style="margin-top:4px">${actions.join('')}</div></div>`;
 }
 
-// ============ STRATEGIC ALIGNMENT ============
+// ============ STRATEGIC ALIGNMENT (+ strategy management) ============
 async function viewAlignment() {
   shell('alignment', 'المواءمة الاستراتيجية');
   try {
     const a = await GET('/api/dashboard/alignment?cycleId=' + S.cycleId);
+    const manage = can('strategy.manage');
+    const tree = S.strategy.tree || [];
     setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
       <div class="grid cols-3 mb">
         ${stat('نسبة المواءمة', a.alignmentPercentage + '<small>%</small>', '🎯')}
         ${stat('أهداف بلا مبادرات', a.objectivesWithoutInitiatives.length, '🕳️', a.objectivesWithoutInitiatives.length ? 'warn' : 'ok')}
         ${stat('مبادرات غير مرتبطة', a.unalignedInitiatives, '🔌', a.unalignedInitiatives ? 'warn' : 'ok')}
       </div>
-      <div class="card"><div class="card-h"><h3>الأهداف الاستراتيجية</h3></div>
+      ${manage ? `<div class="card mb"><div class="card-h"><h3>إدارة الاستراتيجية</h3>
+        <button class="btn sm primary" data-act="add-pillar">＋ محور استراتيجي</button></div>
+        <div class="soft mb" style="font-size:12.5px">أضِف المحاور والأهداف الاستراتيجية والمؤشرات؛ تُستخدم في ربط خطط القطاعات.</div>
+        ${tree.map((p) => `<div class="item"><div class="row-between"><div><b>${esc(p.NameAr)}</b> <span class="badge n">محور</span></div>
+          <button class="btn sm" data-act="add-sobjective" data-pillar="${p.Id}">＋ هدف استراتيجي</button></div>
+          ${(p.objectives || []).map((o) => `<div class="row-between" style="padding:6px 10px;border-top:1px solid var(--surface-2)">
+            <div>◦ ${esc(o.NameAr)} <span class="soft" style="font-size:11px">(${(o.kpis || []).length} مؤشر)</span></div>
+            <button class="btn sm ghost" data-act="add-kpi" data-obj="${o.Id}">＋ مؤشر</button></div>`).join('')}
+        </div>`).join('')}
+      </div>` : ''}
+      <div class="card"><div class="card-h"><h3>مواءمة الأهداف الاستراتيجية بخطط القطاعات</h3></div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>الهدف الاستراتيجي</th><th>أهداف سنوية</th><th>مبادرات</th><th>قطاعات</th><th>الحالة</th></tr></thead><tbody>
         ${a.objectives.map((o) => `<tr><td><b>${esc(o.NameAr)}</b></td><td class="num">${o.annualObjectives}</td><td class="num">${o.initiatives}</td><td class="num">${o.sectors}</td>
           <td>${o.initiatives ? '<span class="badge g">مغطّى</span>' : '<span class="badge r">بلا مبادرات</span>'}</td></tr>`).join('')}
@@ -1047,7 +1079,9 @@ const ACTIONS = {
   'add-indicator': (el) => addIndicator(Number(el.dataset.plan)),
   del: async (el) => { if (!(await confirmModal('تأكيد حذف هذا العنصر؟'))) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); refreshPlan(it.SectorPlanId); },
 
-  'submit-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/submit`); toast('أُرسلت الخطة للمراجعة'); viewSectorPlan(Number(el.dataset.id)); },
+  'submit-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/submit`); toast('أُرسلت الخطة للمراجعة'); refreshPlan(Number(el.dataset.id)); },
+  'raise-plan': async (el) => { if (!(await confirmModal('رفع الخطة لمسؤول القطاع لاعتمادها وإرسالها؟'))) return; await POST(`/api/plans/${el.dataset.id}/raise`); toast('تم رفع الخطة للمسؤول'); refreshPlan(Number(el.dataset.id)); },
+  'share-plan': async (el) => { if (!(await confirmModal('مشاركة الخطة مع القطاع لاستكمالها؟'))) return; await POST(`/api/plans/${el.dataset.id}/share`); toast('تمت المشاركة مع القطاع'); viewSectorPlan(Number(el.dataset.id)); },
   'start-review': async (el) => { await POST(`/api/plans/${el.dataset.id}/start-review`); toast('بدأت المراجعة'); route(); },
   'return-plan': async (el) => { const reason = await promptModal('إعادة الخطة للتعديل', 'سبب الإعادة والملاحظات للقطاع'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/return`, { reason }); toast('أُعيدت الخطة للقطاع'); route(); },
   'approve-plan': async (el) => { if (!(await confirmModal('اعتماد خطة القطاع نهائيًا؟'))) return; await POST(`/api/plans/${el.dataset.id}/approve`); toast('تم اعتماد الخطة ✔'); route(); },
@@ -1077,6 +1111,22 @@ const ACTIONS = {
   decide: (el) => openForm('إصدار قرار: ' + (DECISION_LABEL[el.dataset.d]), [{ name: 'comment', label: 'تعليق القرار', type: 'textarea', full: true }], {}, async (data) => {
     await POST(`/api/decisions/${el.dataset.id}/decide`, { decision: el.dataset.d, comment: data.comment }); toast('صدر القرار التنفيذي'); viewDecisionCase(Number(el.dataset.id));
   }),
+
+  'add-pillar': () => openForm('محور استراتيجي جديد', [
+    { name: 'NameAr', label: 'اسم المحور', req: true, full: true },
+    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
+    { name: 'Code', label: 'الرمز' },
+  ], {}, async (data) => { await POST('/api/strategy/pillars', data); toast('أُضيف المحور'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
+  'add-sobjective': (el) => openForm('هدف استراتيجي جديد', [
+    { name: 'NameAr', label: 'اسم الهدف الاستراتيجي', req: true, full: true },
+    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
+    { name: 'Code', label: 'الرمز' },
+  ], {}, async (data) => { await POST('/api/strategy/objectives', { ...data, PillarId: Number(el.dataset.pillar) }); toast('أُضيف الهدف الاستراتيجي'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
+  'add-kpi': (el) => openForm('مؤشر استراتيجي جديد', [
+    { name: 'NameAr', label: 'اسم المؤشر', req: true, full: true },
+    { name: 'MeasurementUnit', label: 'وحدة القياس' },
+    { name: 'Code', label: 'الرمز' },
+  ], { MeasurementUnit: '%' }, async (data) => { await POST('/api/strategy/kpis', { ...data, StrategicObjectiveId: Number(el.dataset.obj) }); toast('أُضيف المؤشر'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
 
   'add-dep': () => openForm('اعتمادية جديدة', [
     { name: 'RequestingSectorId', label: 'القطاع الطالب', type: 'select', options: sectorOptions(), req: true },

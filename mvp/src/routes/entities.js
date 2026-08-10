@@ -114,8 +114,9 @@ function create(name, data, user, ip) {
     const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
     if (!plan) throw new HttpError(404, 'خطة القطاع غير موجودة');
     if (name === 'objectives') {
-      const acc = assertObjectiveAccess(plan, user, 'create');
-      payload.Origin = acc.owns ? 'SECTOR' : 'PLANNING'; // planning-assigned vs sector-added
+      assertObjectiveAccess(plan, user, 'create');
+      // Planning explicitly assigns (Origin=PLANNING); anything else is sector-added.
+      payload.Origin = (canPrepare(user) && data.Origin === 'PLANNING') ? 'PLANNING' : 'SECTOR';
     } else {
       assertPlanEditable(planId, user);
     }

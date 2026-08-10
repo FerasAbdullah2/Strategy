@@ -34,7 +34,7 @@ const PERMISSIONS = {
 const ROLE_DEFAULTS = {
   SYSTEM_ADMIN: Object.keys(PERMISSIONS),
   PLANNING_ADMIN: [
-    'cycle.manage', 'strategy.manage', 'plan.view.all', 'review.comment',
+    'cycle.manage', 'strategy.manage', 'plan.view.all', 'plan.edit', 'review.comment',
     'review.resolve', 'review.return', 'plan.approve', 'escalation.manage',
     'offsite.manage', 'reports.view',
   ],
