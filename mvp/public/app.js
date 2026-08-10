@@ -29,7 +29,43 @@ function toast(msg, err) {
   t.className = 'toast' + (err ? ' err' : '');
   t.textContent = msg;
   document.body.appendChild(t);
-  setTimeout(() => t.remove(), 3200);
+  setTimeout(() => { t.style.transition = 'opacity .3s, transform .3s'; t.style.opacity = '0'; t.style.transform = 'translateY(10px)'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+// animated progress bar (width grows after mount)
+const bar = (pct, cls) => `<div class="progress ${cls || ''}"><span data-w="${Math.max(0, Math.min(100, Math.round(pct || 0)))}"></span></div>`;
+
+// count a number up from 0 → target, preserving any trailing markup (e.g. %)
+function countUp(el) {
+  const text = el.textContent;
+  const m = text.match(/^\s*(\d[\d,]*)/);
+  if (!m) return;
+  const target = parseInt(m[1].replace(/,/g, ''), 10);
+  if (!Number.isFinite(target) || target === 0) return;
+  const rest = el.innerHTML.slice(el.innerHTML.indexOf(m[1]) + m[1].length);
+  const dur = 850, t0 = performance.now();
+  (function step(t) {
+    const p = Math.min(1, (t - t0) / dur);
+    const val = Math.round(target * (1 - Math.pow(1 - p, 3)));
+    el.innerHTML = val.toLocaleString('en-US') + rest;
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+// post-render motion: staggered reveal, count-ups, growing bars
+function enhance() {
+  const v = $('#view'); if (!v) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reduce) {
+    let i = 0;
+    v.querySelectorAll(':scope > .grid > .stat, :scope > .grid > .card, :scope > .card, :scope > .item').forEach((el) => {
+      el.classList.add('reveal'); el.style.animationDelay = Math.min(i * 45, 400) + 'ms'; i += 1;
+    });
+  }
+  requestAnimationFrame(() => {
+    v.querySelectorAll('.progress > span[data-w]').forEach((s) => { s.style.width = s.dataset.w + '%'; });
+    v.querySelectorAll('.stat .v').forEach(countUp);
+  });
 }
 
 // ============ status / label maps ============
@@ -179,7 +215,7 @@ function shell(active, title, contentHtml) {
   refreshNotifDot();
 }
 
-function setView(html) { const v = $('#view'); if (v) v.innerHTML = html; }
+function setView(html) { const v = $('#view'); if (v) { v.innerHTML = html; enhance(); } }
 
 // ============ ROUTER ============
 const ROUTES = {
@@ -281,7 +317,7 @@ async function renderExecHome(cycle) {
       ${stat('قرارات مطلوبة', s.decisionsRequired, '⚖️', s.decisionsRequired ? 'danger' : 'ok')}
     </div>
     ${al ? `<div class="card mb"><div class="card-h"><h3>المواءمة الاستراتيجية</h3><span class="badge p">${al.alignmentPercentage}%</span></div>
-      <div class="progress"><span style="width:${al.alignmentPercentage}%"></span></div></div>` : ''}
+      ${bar(al.alignmentPercentage)}</div>` : ''}
     <div class="card">
       <div class="card-h"><h3>القرارات التي تحتاج توجيهكم</h3><span class="sub">${s.cards.length}</span></div>
       ${s.cards.map(execCard).join('') || emptyBox('لا توجد قرارات معلّقة 🎉')}
@@ -316,12 +352,12 @@ function cycleBar(cycle) {
 function sectorProgressRow(s) {
   const pct = s.Objectives ? Math.min(100, Math.round((s.Objectives + s.Initiatives) * 8)) : 0;
   return `<div class="mb"><div class="row-between"><a href="#/plan/${s.PlanId}"><b>${esc(s.SectorName)}</b></a>${badge(PLAN_STATUS, s.Status)}</div>
-    <div class="progress sm mt"><span style="width:${s.Status === 'APPROVED' ? 100 : pct}%"></span></div>
+    <div class="mt">${bar(s.Status === 'APPROVED' ? 100 : pct, 'sm')}</div>
     <div class="soft" style="font-size:11.5px;margin-top:4px">${s.Objectives} أهداف · ${s.Initiatives} مبادرات · ${s.OpenComments} ملاحظة مفتوحة</div></div>`;
 }
 function planMini(p, stats) {
   return `<div class="row-between mb">${badge(PLAN_STATUS, p.Status)}<span class="soft">جولة المراجعة: ${p.CurrentRound}</span></div>
-    <div class="progress"><span style="width:${stats ? stats.completion : 0}%"></span></div>
+    ${bar(stats ? stats.completion : 0)}
     <div class="grid cols-3 mt" style="gap:8px;text-align:center">
       <div><div class="v" style="font-size:20px;font-weight:800">${stats ? stats.objectives : 0}</div><div class="soft" style="font-size:11px">أهداف</div></div>
       <div><div class="v" style="font-size:20px;font-weight:800">${stats ? stats.initiatives : 0}</div><div class="soft" style="font-size:11px">مبادرات</div></div>
@@ -345,7 +381,7 @@ function commentDonut(cs) {
     ['بانتظار التخطيط', cs.pendingPlanningReview, 'var(--info)'], ['خلاف', cs.disputed, 'var(--warn)'], ['مُصعّدة', cs.escalated, 'var(--brand-purple)']];
   const total = cs.total || 1;
   let acc = 0; const stops = seg.map(([, n, c]) => { const from = acc / total * 360; acc += n; const to = acc / total * 360; return `${c} ${from}deg ${to}deg`; }).join(',');
-  return `<div class="flex" style="gap:18px"><div style="width:120px;height:120px;border-radius:50%;background:conic-gradient(${stops});position:relative">
+  return `<div class="flex" style="gap:18px"><div class="donut" style="width:120px;height:120px;border-radius:50%;background:conic-gradient(${stops});position:relative">
     <div style="position:absolute;inset:24px;background:#fff;border-radius:50%;display:grid;place-items:center"><b style="font-size:22px">${cs.total}</b></div></div>
     <div style="flex:1">${seg.map(([l, n, c]) => `<div class="row-between" style="font-size:12.5px;margin-bottom:4px"><span><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-left:6px"></span>${l}</span><b>${n}</b></div>`).join('')}</div></div>`;
 }
@@ -780,6 +816,16 @@ async function editEntity(kind, id) {
 
 // ============ global action delegation ============
 document.addEventListener('click', async (e) => {
+  // ripple effect on any button
+  const btn = e.target.closest('.btn');
+  if (btn) {
+    const r = document.createElement('span'); r.className = 'ripple';
+    const rect = btn.getBoundingClientRect(); const size = Math.max(rect.width, rect.height);
+    r.style.width = r.style.height = size + 'px';
+    r.style.left = (e.clientX - rect.left - size / 2) + 'px';
+    r.style.top = (e.clientY - rect.top - size / 2) + 'px';
+    btn.appendChild(r); setTimeout(() => r.remove(), 600);
+  }
   const el = e.target.closest('[data-act]');
   if (!el) { closeMenus(e); return; }
   const act = el.dataset.act;
@@ -898,7 +944,12 @@ function bindSearch() {
 
 // ============ notifications ============
 async function refreshNotifDot() {
-  try { const { unread } = await GET('/api/my/notifications'); const d = $('#notifDot'); if (d) d.innerHTML = unread ? `<span class="badge-dot">${unread}</span>` : ''; } catch {}
+  try {
+    const { unread } = await GET('/api/my/notifications');
+    const d = $('#notifDot'); if (d) d.innerHTML = unread ? `<span class="badge-dot">${unread}</span>` : '';
+    const bell = d && d.closest('.icon-btn');
+    if (bell && unread) { bell.classList.add('shake'); setTimeout(() => bell.classList.remove('shake'), 900); }
+  } catch {}
 }
 let notifOpen = false;
 async function toggleNotifs(forceClose) {
