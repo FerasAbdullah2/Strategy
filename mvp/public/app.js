@@ -112,6 +112,7 @@ const NAV_PLANNING = [
   { path: '', icon: '🏠', label: 'الرئيسية' },
   { path: 'tasks', icon: '✅', label: 'مهامي' },
   { path: 'plan', icon: '📋', label: 'دورات التخطيط' },
+  { path: 'prepare', icon: '🧭', label: 'تجهيز المؤشرات', perm: 'strategy.manage' },
   { path: 'sectors', icon: '🏢', label: 'خطط القطاعات' },
   { path: 'review', icon: '🔎', label: 'غرفة المراجعة', perm: 'review.comment' },
   { path: 'alignment', icon: '🎯', label: 'المواءمة الاستراتيجية' },
@@ -239,7 +240,7 @@ function setView(html) { const v = $('#view'); if (v) { v.innerHTML = html; enha
 
 // ============ ROUTER ============
 const ROUTES = {
-  '': viewHome, 'myplan': viewMyPlan, 'tasks': viewTasks, 'plan': viewPlanList, 'sectors': viewSectors,
+  '': viewHome, 'myplan': viewMyPlan, 'tasks': viewTasks, 'plan': viewPlanList, 'prepare': viewPrepare, 'sectors': viewSectors,
   'review': viewReview, 'alignment': viewAlignment, 'challenges': viewChallenges,
   'dependencies': viewDependencies, 'decisions': viewDecisions, 'offsite': viewOffsite,
   'reports': viewReports, 'admin': viewAdmin,
@@ -494,6 +495,64 @@ async function viewSectorPlan(planId) {
         <div>${d.initiatives.map((o) => itemCard('initiatives', o, fullCaps)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
       <div class="card"><div class="card-h"><h3>التحديات</h3>${canFull ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
         <div>${d.challenges.map((o) => itemCard('challenges', o, fullCaps)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ PLANNING: prepare indicators for all sectors ============
+let __prepSel = null;
+async function viewPrepare() {
+  shell('prepare', 'تجهيز مؤشرات القطاعات');
+  try {
+    const cv = await GET(`/api/cycles/${S.cycleId}`);
+    const plans = await Promise.all(cv.sectors.map((s) =>
+      GET(`/api/plans/${s.PlanId}`).then((d) => ({ s, d })).catch(() => ({ s, d: null }))));
+    if (!__prepSel || !cv.sectors.some((s) => s.SectorId === __prepSel)) __prepSel = cv.sectors[0] && cv.sectors[0].SectorId;
+    const sel = plans.find((p) => p.s.SectorId === __prepSel) || plans[0];
+
+    const counts = (d) => {
+      const o = (d && d.objectives) || [];
+      return { total: o.length, assigned: o.filter((x) => x.Origin === 'PLANNING').length, filled: o.filter((x) => x.AnnualTarget).length, need: o.filter((x) => !x.AnnualTarget).length };
+    };
+
+    // overview cards (one per sector)
+    const cards = plans.map(({ s, d }) => {
+      const c = counts(d);
+      const ready = c.total ? Math.round((c.filled / c.total) * 100) : 0;
+      const active = s.SectorId === __prepSel;
+      return `<button class="prep-card ${active ? 'on' : ''}" data-act="prep-select" data-sector="${s.SectorId}">
+        <div class="row-between"><b>${esc(s.NameAr)}</b>${badge(PLAN_STATUS, s.Status)}</div>
+        <div class="flex wrap" style="gap:6px;margin:8px 0"><span class="badge n">${c.total} مؤشر</span><span class="badge b">${c.assigned} مُسند</span>${c.need ? `<span class="badge w">${c.need} بحاجة تعبئة</span>` : `<span class="badge g">مكتمل</span>`}</div>
+        ${bar(ready, 'sm')}</button>`;
+    }).join('');
+
+    const editable = sel && sel.d && sel.d.stats.editable;
+    const planId = sel && sel.s.PlanId;
+    const objs = (sel && sel.d && sel.d.objectives) || [];
+
+    setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
+      <div class="banner info mb"><span class="bi">🧭</span><div><b>تجهيز مؤشرات القطاعات</b>
+        <div class="soft">أسنِد المؤشرات لكل قطاع من مكان واحد. تظهر للقطاع في «خطتي» ليُعبّئ خط الأساس والمستهدف.</div></div></div>
+
+      <div class="prep-grid mb">${cards}</div>
+
+      ${sel ? `<div class="card"><div class="card-h">
+          <h3>مؤشرات: ${esc(sel.s.NameAr)} <span class="soft" style="font-size:12px">(${objs.length})</span></h3>
+          <div class="btn-row">
+            ${editable ? `<button class="btn sm primary" data-act="prep-add" data-plan="${planId}">＋ إسناد مؤشر</button>` : `<span class="badge n">غير قابلة للتعديل (${PLAN_STATUS[sel.s.Status][0]})</span>`}
+            ${editable ? `<button class="btn sm" data-act="prep-share" data-plan="${planId}">🤝 مشاركة مع القطاع</button>` : ''}
+            <a class="btn sm ghost" href="#/plan/${planId}">فتح الخطة كاملة ↗</a>
+          </div></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>المؤشر</th><th>المصدر</th><th>خط الأساس</th><th>المستهدف</th><th>الوحدة</th><th>الحالة</th><th></th></tr></thead><tbody>
+        ${objs.length ? objs.map((o) => `<tr>
+          <td><b>${esc(o.Title)}</b></td>
+          <td>${o.Origin === 'PLANNING' ? '<span class="badge b">مُسند</span>' : '<span class="badge n">من القطاع</span>'}</td>
+          <td>${esc(o.Baseline || '—')}</td>
+          <td>${esc(o.AnnualTarget || '—')}</td>
+          <td>${esc(o.MeasurementUnit || '—')}</td>
+          <td>${o.AnnualTarget ? '<span class="badge g">مكتمل</span>' : '<span class="badge w">بانتظار القطاع</span>'}</td>
+          <td>${editable && o.Origin === 'PLANNING' ? `<button class="btn sm" data-act="prep-edit" data-id="${o.Id}">تعديل</button> <button class="btn sm danger" data-act="prep-del" data-id="${o.Id}">حذف</button>` : ''}</td>
+        </tr>`).join('') : `<tr><td colspan="7">${emptyBox('لا مؤشرات — أسنِد أول مؤشر لهذا القطاع')}</td></tr>`}
+        </tbody></table></div></div>` : emptyBox('لا توجد قطاعات في هذه الدورة')}`);
   } catch (e) { setView(errorBox(e)); }
 }
 
@@ -982,23 +1041,23 @@ const ENTITY_FIELDS = {
   ],
 };
 
-async function addEntity(kind, planId) {
+async function addEntity(kind, planId, onDone) {
   if (kind === 'initiatives') {
     try { const d = await GET(`/api/plans/${planId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch { window.__objOptions = []; }
   }
   const fields = ENTITY_FIELDS[kind]();
   openForm('إضافة عنصر', fields, {}, async (data) => {
     await POST(`/api/${kind}`, { ...data, SectorPlanId: planId });
-    toast('تمت الإضافة'); refreshPlan(planId);
+    toast('تمت الإضافة'); (onDone || (() => refreshPlan(planId)))();
   });
 }
-async function editEntity(kind, id) {
+async function editEntity(kind, id, onDone) {
   const it = await GET(`/api/${kind}/${id}`);
   if (kind === 'initiatives') { try { const d = await GET(`/api/plans/${it.SectorPlanId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch {} }
   const fields = ENTITY_FIELDS[kind]();
   openForm('تعديل عنصر', fields, it, async (data) => {
     await PUT(`/api/${kind}/${id}`, { ...data, RowVersion: it.RowVersion });
-    toast('تم الحفظ'); refreshPlan(it.SectorPlanId);
+    toast('تم الحفظ'); (onDone || (() => refreshPlan(it.SectorPlanId)))();
   });
 }
 
@@ -1023,7 +1082,7 @@ async function fillObjective(id) {
 }
 
 // Planning adds an assigned indicator (no targets — the sector fills them).
-async function addIndicator(planId) {
+async function addIndicator(planId, onDone) {
   const fields = [
     { name: 'Title', label: 'اسم المؤشر', req: true, full: true },
     { name: 'Description', label: 'وصف مختصر', type: 'textarea', full: true },
@@ -1034,7 +1093,7 @@ async function addIndicator(planId) {
   ];
   openForm('إسناد مؤشر للقطاع', fields, { MeasurementUnit: '%' }, async (data) => {
     await POST('/api/objectives', { ...data, SectorPlanId: planId, Origin: 'PLANNING' });
-    toast('تم إسناد المؤشر للقطاع'); viewSectorPlan(planId);
+    toast('تم إسناد المؤشر للقطاع'); (onDone || (() => viewSectorPlan(planId)))();
   });
 }
 
@@ -1077,6 +1136,11 @@ const ACTIONS = {
   edit: (el) => editEntity(el.dataset.kind, Number(el.dataset.id)),
   'fill-obj': (el) => fillObjective(Number(el.dataset.id)),
   'add-indicator': (el) => addIndicator(Number(el.dataset.plan)),
+  'prep-select': (el) => { __prepSel = Number(el.dataset.sector); viewPrepare(); },
+  'prep-add': (el) => addIndicator(Number(el.dataset.plan), viewPrepare),
+  'prep-edit': (el) => editEntity('objectives', Number(el.dataset.id), viewPrepare),
+  'prep-del': async (el) => { if (!(await confirmModal('حذف هذا المؤشر المُسند؟'))) return; await DEL(`/api/objectives/${el.dataset.id}`); toast('تم الحذف'); viewPrepare(); },
+  'prep-share': async (el) => { if (!(await confirmModal('مشاركة الخطة مع القطاع لاستكمالها؟'))) return; await POST(`/api/plans/${el.dataset.plan}/share`); toast('تمت المشاركة مع القطاع'); viewPrepare(); },
   del: async (el) => { if (!(await confirmModal('تأكيد حذف هذا العنصر؟'))) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); refreshPlan(it.SectorPlanId); },
 
   'submit-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/submit`); toast('أُرسلت الخطة للمراجعة'); refreshPlan(Number(el.dataset.id)); },

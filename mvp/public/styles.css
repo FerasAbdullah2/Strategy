@@ -240,6 +240,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .close-x { border: none; background: none; font-size: 24px; color: var(--text-soft); line-height: 1; transition: transform .18s, color .18s; }
 .close-x:hover { transform: rotate(90deg); color: var(--danger); }
 
+/* ============ Prepare-indicators cards ============ */
+.prep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.prep-card { text-align: right; font-family: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 15px 16px; cursor: pointer; transition: transform .18s var(--ease), box-shadow .18s, border-color .18s; }
+.prep-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+.prep-card.on { border-color: var(--primary); box-shadow: var(--glow-teal); background: linear-gradient(120deg, #eefaf8, #ffffff); }
+.prep-card b { font-size: 14px; }
+
 /* ============ Guidance banner ============ */
 .banner { display: flex; align-items: center; gap: 14px; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 18px; background: var(--surface); box-shadow: var(--shadow); animation: slideUp .5s var(--ease); }
 .banner .bi { font-size: 26px; }
