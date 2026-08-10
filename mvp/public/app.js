@@ -97,12 +97,22 @@ const S = {
 };
 const can = (p) => S.user && S.user.permissions.includes(p);
 
-// ============ nav definition ============
-const NAV = [
+// ============ personas & role-based navigation ============
+// Sector users get a deliberately SMALL, guided interface; planning gets the
+// full toolset; executives get a focused decision view.
+function persona() {
+  if (!S.user) return 'guest';
+  const p = S.user.permissions;
+  if (p.includes('executive.decide')) return 'exec';
+  if (p.includes('plan.view.all') || p.includes('cycle.manage') || p.includes('review.comment') || p.includes('system.admin')) return 'planning';
+  return 'sector'; // sector owner/coordinator/viewer → simple workspace
+}
+
+const NAV_PLANNING = [
   { path: '', icon: '🏠', label: 'الرئيسية' },
   { path: 'tasks', icon: '✅', label: 'مهامي' },
-  { path: 'plan', icon: '📋', label: 'الخطة السنوية' },
-  { path: 'sectors', icon: '🏢', label: 'القطاعات' },
+  { path: 'plan', icon: '📋', label: 'دورات التخطيط' },
+  { path: 'sectors', icon: '🏢', label: 'خطط القطاعات' },
   { path: 'review', icon: '🔎', label: 'غرفة المراجعة', perm: 'review.comment' },
   { path: 'alignment', icon: '🎯', label: 'المواءمة الاستراتيجية' },
   { path: 'challenges', icon: '⚠️', label: 'التحديات' },
@@ -112,6 +122,16 @@ const NAV = [
   { path: 'reports', icon: '📊', label: 'التقارير', perm: 'reports.view' },
   { path: 'admin', icon: '⚙️', label: 'الإدارة', perm: 'system.admin' },
 ];
+const NAV_SECTOR = [
+  { path: 'myplan', icon: '📋', label: 'خطتي' },
+  { path: 'tasks', icon: '✅', label: 'مهامي' },
+];
+const NAV_EXEC = [
+  { path: '', icon: '🏠', label: 'الرئيسية' },
+  { path: 'decisions', icon: '⚖️', label: 'القرارات' },
+  { path: 'tasks', icon: '✅', label: 'مهامي' },
+];
+function navFor() { const p = persona(); return p === 'sector' ? NAV_SECTOR : p === 'exec' ? NAV_EXEC : NAV_PLANNING; }
 
 // ============ boot ============
 window.addEventListener('DOMContentLoaded', init);
@@ -180,7 +200,7 @@ async function doLogin(username, password) {
 
 // ============ SHELL ============
 function shell(active, title, contentHtml) {
-  const nav = NAV.filter((n) => !n.perm || can(n.perm)).map((n) =>
+  const nav = navFor().filter((n) => !n.perm || can(n.perm)).map((n) =>
     `<a href="#/${n.path}" class="${active === n.path ? 'active' : ''}"><span class="ic">${n.icon}</span>${n.label}</a>`).join('');
   const initials = (S.user.nameAr || 'U').trim().charAt(0);
   root().innerHTML = `
@@ -219,7 +239,7 @@ function setView(html) { const v = $('#view'); if (v) { v.innerHTML = html; enha
 
 // ============ ROUTER ============
 const ROUTES = {
-  '': viewHome, 'tasks': viewTasks, 'plan': viewPlanList, 'sectors': viewSectors,
+  '': viewHome, 'myplan': viewMyPlan, 'tasks': viewTasks, 'plan': viewPlanList, 'sectors': viewSectors,
   'review': viewReview, 'alignment': viewAlignment, 'challenges': viewChallenges,
   'dependencies': viewDependencies, 'decisions': viewDecisions, 'offsite': viewOffsite,
   'reports': viewReports, 'admin': viewAdmin,
@@ -232,6 +252,13 @@ function parseHash() {
 async function route() {
   if (!S.user) return renderLogin();
   const { head, id } = parseHash();
+  // Sector users live in the guided "خطتي" workspace; keep them out of the
+  // planning-only screens even if a hash is typed.
+  if (persona() === 'sector') {
+    if (head === 'tasks') return viewTasks();
+    return viewMyPlan();
+  }
+  if (head === 'myplan') return viewMyPlan();
   if (head === 'plan' && id) return viewSectorPlan(Number(id));
   if (head === 'review' && id) return viewReviewPlan(Number(id));
   if (head === 'decisions' && id) return viewDecisionCase(Number(id));
@@ -372,7 +399,8 @@ function taskRow(t) {
 function taskLink(t) {
   if (t.Type === 'EXEC_DECISION') return `<a class="btn sm purple" href="#/decisions/${t.EntityId}">مراجعة</a>`;
   if (t.Type === 'REVIEW') return `<a class="btn sm primary" href="#/review/${t.EntityId}">مراجعة</a>`;
-  if (t.EntityType === 'ReviewComment') return `<a class="btn sm" href="#/plan">فتح</a>`;
+  if (persona() === 'sector') return `<a class="btn sm primary" href="#/myplan">فتح خطتي</a>`;
+  if (t.EntityType === 'ReviewComment') return `<a class="btn sm" href="#/myplan">فتح</a>`;
   if (t.EntityType === 'SectorPlan') return `<a class="btn sm" href="#/plan/${t.EntityId}">فتح</a>`;
   return '';
 }
@@ -436,31 +464,131 @@ async function viewSectors() {
   } catch (e) { setView(errorBox(e)); }
 }
 
-// ============ SECTOR PLAN WORKSPACE ============
+// Refresh whichever plan view the current persona uses.
+const refreshPlan = (planId) => (persona() === 'sector' ? viewMyPlan() : viewSectorPlan(planId));
+
+// ============ PLANNING: sector plan (prepare indicators + overview) ============
 async function viewSectorPlan(planId) {
-  shell('plan', 'مساحة عمل القطاع');
+  shell('sectors', 'خطة القطاع');
   try {
     const d = await GET(`/api/plans/${planId}`);
-    const canEdit = d.stats.editable && (can('plan.edit') && (S.user.permissions.includes('plan.view.all') || S.user.sectorId === d.plan.SectorId));
-    const wf = workflowButtons(d.plan);
+    // Planning prepares indicators (assigned) while the plan is still editable.
+    const canPrep = d.stats.editable && can('strategy.manage');
+    const objCaps = { edit: canPrep, del: canPrep };
     setView(`
       <div class="page-head"><div><h1>${esc(d.plan.SectorName)} — ${esc(d.plan.CycleName)}</h1>
         <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة المراجعة ${d.plan.CurrentRound} · اكتمال ${d.stats.completion}%</div></div>
-        <div class="btn-row">${wf}</div></div>
+        <div class="btn-row">${workflowButtons(d.plan)}</div></div>
+      ${canPrep ? `<div class="banner info mb"><span class="bi">🧭</span><div><b>وضع تجهيز المؤشرات</b><div class="soft">أضِف المؤشرات المُسندة لهذا القطاع الآن؛ سيقوم القطاع بتعبئة خط الأساس والمستهدف وإضافة ما يلزم.</div></div></div>` : ''}
       <div class="grid cols-4 mb">
         ${stat('اكتمال الخطة', d.stats.completion + '<small>%</small>', '🧭')}
-        ${stat('العناصر', d.stats.totalItems, '🗂️')}
+        ${stat('المؤشرات', d.stats.objectives, '📊')}
         ${stat('عليها ملاحظات', d.stats.itemsWithNotes, '💬', d.stats.itemsWithNotes ? 'warn' : '')}
         ${stat('مواءمة استراتيجية', d.stats.alignedObjectives + '/' + d.stats.objectives, '🎯')}
       </div>
-      <div class="card mb"><div class="card-h"><h3>الأهداف السنوية</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="objectives" data-plan="${planId}">＋ هدف</button>` : ''}</div>
-        <div id="list-objectives">${d.objectives.map((o) => itemCard('objectives', o, canEdit)).join('') || emptyBox('لا توجد أهداف')}</div></div>
-      <div class="card mb"><div class="card-h"><h3>المبادرات</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
-        <div id="list-initiatives">${d.initiatives.map((o) => itemCard('initiatives', o, canEdit)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
-      <div class="card"><div class="card-h"><h3>التحديات</h3>${canEdit ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
-        <div id="list-challenges">${d.challenges.map((o) => itemCard('challenges', o, canEdit)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
-    window.__plan = d.plan;
+      <div class="card mb"><div class="card-h"><h3>المؤشرات / الأهداف السنوية</h3>${canPrep ? `<button class="btn sm primary" data-act="add-indicator" data-plan="${planId}">＋ مؤشر مُسند</button>` : ''}</div>
+        <div>${d.objectives.map((o) => itemCard('objectives', o, objCaps)).join('') || emptyBox('لا توجد مؤشرات بعد')}</div></div>
+      <div class="card mb"><div class="card-h"><h3>المبادرات</h3></div>
+        <div>${d.initiatives.map((o) => itemCard('initiatives', o, false)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
+      <div class="card"><div class="card-h"><h3>التحديات</h3></div>
+        <div>${d.challenges.map((o) => itemCard('challenges', o, false)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
   } catch (e) { setView(errorBox(e)); }
+}
+
+// ============ SECTOR: guided "خطتي" workspace ============
+async function viewMyPlan() {
+  shell('myplan', 'خطتي');
+  try {
+    const cv = await GET(`/api/cycles/${S.cycleId}`);
+    const mine = cv.sectors.find((s) => s.SectorId === S.user.sectorId) || cv.sectors[0];
+    if (!mine) return setView(`<div class="card">${emptyBox('لا يوجد قطاع مرتبط بحسابك')}</div>`);
+    const d = await GET(`/api/plans/${mine.PlanId}`);
+    const { comments } = await GET(`/api/comments?planId=${mine.PlanId}`);
+    const byEntity = {}; comments.forEach((c) => { (byEntity[`${c.EntityType}#${c.EntityId}`] ||= []).push(c); });
+    const openComments = comments.filter((c) => ['OPEN', 'RESPONDED', 'DISPUTED'].includes(c.Status));
+
+    const editable = d.stats.editable && can('plan.edit');
+    const canSubmit = d.stats.editable && can('plan.submit');
+    const p = d.plan;
+    const untargeted = d.objectives.filter((o) => !o.AnnualTarget).length;
+    const planId = mine.PlanId;
+
+    // status-driven guidance banner + primary action
+    let banner, cls;
+    if (p.Status === 'SUBMITTED' || p.Status === 'UNDER_REVIEW') { cls = 'info'; banner = { icon: '🔍', title: 'خطتك قيد المراجعة لدى فريق التخطيط', desc: 'لا يمكن التعديل الآن. سيصلك إشعار عند وجود ملاحظات أو عند الاعتماد.' }; }
+    else if (p.Status === 'APPROVED') { cls = 'ok'; banner = { icon: '✅', title: 'تم اعتماد خطتك', desc: 'خطة القطاع معتمدة. شكرًا لكم.' }; }
+    else if (p.Status === 'RETURNED') { cls = 'warn'; banner = { icon: '↩️', title: 'أُعيدت خطتك للتعديل', desc: 'عالِج ملاحظات فريق التخطيط أدناه، ثم أعد إرسال الخطة.' }; }
+    else { cls = 'info'; banner = { icon: '📝', title: 'جهّز خطة قطاعك', desc: 'عبّئ المؤشرات المُسندة (خط الأساس والمستهدف)، أضِف ما يلزم من مبادرات وتحديات، ثم اعتمد وأرسل.' }; }
+
+    const steps = [
+      { n: '1', t: 'تعبئة المؤشرات', done: d.objectives.length > 0 && untargeted === 0 },
+      { n: '2', t: 'المبادرات', done: d.initiatives.length > 0 },
+      { n: '3', t: 'التحديات', done: true },
+      { n: '4', t: 'الإرسال', done: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(p.Status) },
+    ];
+
+    const primary = canSubmit && d.stats.editable
+      ? `<button class="btn primary lg" data-act="submit-plan" data-id="${planId}">📤 اعتماد وإرسال للمراجعة</button>`
+      : (editable && !can('plan.submit') ? `<span class="soft" style="font-size:12.5px">بعد التعبئة، يعتمد مسؤول القطاع الخطة ويرسلها.</span>` : '');
+
+    setView(`
+      <div class="banner ${cls} big mb"><span class="bi">${banner.icon}</span>
+        <div style="flex:1"><b>${esc(banner.title)}</b><div class="soft">${esc(banner.desc)}</div></div>
+        <div>${badge(PLAN_STATUS, p.Status)}</div></div>
+
+      <div class="grid cols-4 mb">
+        ${stat('اكتمال خطتي', d.stats.completion + '<small>%</small>', '🧭')}
+        ${stat('مؤشرات بحاجة تعبئة', untargeted, '📝', untargeted ? 'warn' : 'ok')}
+        ${stat('ملاحظات تحتاج معالجة', openComments.length, '💬', openComments.length ? 'warn' : 'ok')}
+        ${stat('جولة المراجعة', p.CurrentRound, '🔁')}
+      </div>
+
+      <div class="card mb"><div class="row-between wrap">
+        <div class="stepper">${steps.map((s) => `<div class="step ${s.done ? 'done' : ''}"><span class="sn">${s.done ? '✓' : s.n}</span>${s.t}</div>`).join('<span class="sarrow">‹</span>')}</div>
+        <div>${primary}</div></div>
+        <div class="mt">${bar(d.stats.completion)}</div>
+      </div>
+
+      ${p.Status === 'RETURNED' && openComments.length ? `<div class="card mb" style="border-color:#f0d9b0">
+        <div class="card-h"><h3>ملاحظات فريق التخطيط تحتاج معالجة</h3><span class="badge w">${openComments.length}</span></div>
+        ${openComments.map((c) => `<div class="row-between item" style="padding:10px 14px"><div><b>${esc(ENTITY_AR(c.EntityType))}:</b> ${esc(c.Body)}</div>${badge(COMMENT_STATUS, c.Status)}</div>`).join('')}
+        <div class="soft mt" style="font-size:12px">افتح كل عنصر أدناه للرد على ملاحظته مباشرة.</div></div>` : ''}
+
+      <div class="card mb"><div class="card-h"><h3>① المؤشرات / الأهداف السنوية</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="objectives" data-plan="${planId}">＋ إضافة مؤشر</button>` : ''}</div>
+        ${d.objectives.length ? d.objectives.map((o) => sectorIndicator(o, editable, byEntity)).join('') : emptyBox('لا توجد مؤشرات مُسندة بعد')}</div>
+
+      <div class="card mb"><div class="card-h"><h3>② المبادرات</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
+        ${d.initiatives.length ? d.initiatives.map((o) => sectorItem('initiatives', o, editable, byEntity)).join('') : emptyBox('لا توجد مبادرات — أضف مبادرات لتحقيق مؤشراتك')}</div>
+
+      <div class="card"><div class="card-h"><h3>③ التحديات</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
+        ${d.challenges.length ? d.challenges.map((o) => sectorItem('challenges', o, editable, byEntity)).join('') : emptyBox('لا توجد تحديات')}</div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
+const ENTITY_AR = (t) => ({ AnnualObjective: 'مؤشر', Initiative: 'مبادرة', Challenge: 'تحدٍّ', Dependency: 'اعتمادية' }[t] || t);
+
+// Guided indicator card for the sector: emphasises "fill baseline + target".
+function sectorIndicator(o, editable, byEntity) {
+  const cs = byEntity[`AnnualObjective#${o.Id}`] || [];
+  const need = !o.AnnualTarget;
+  const origin = o.Origin === 'PLANNING' ? `<span class="badge b">مُسند من التخطيط</span>` : `<span class="badge n">مضاف من القطاع</span>`;
+  const canDel = editable && o.Origin !== 'PLANNING';
+  return `<div class="item ${need ? 'need-fill' : ''}">
+    <div class="it-head"><div><h4>${esc(o.Title)} ${origin} ${need ? '<span class="badge w">بحاجة لتعبئة المستهدف</span>' : '<span class="badge g">مكتمل</span>'}</h4>
+      <div class="meta"><span><b>خط الأساس:</b> ${esc(o.Baseline || '—')}</span><span><b>المستهدف السنوي:</b> ${esc(o.AnnualTarget || '—')}</span><span><b>الوحدة:</b> ${esc(o.MeasurementUnit || '—')}</span></div></div>
+    <div class="btn-row">
+      <button class="btn sm ghost" data-act="timeline" data-type="AnnualObjective" data-id="${o.Id}">⏱</button>
+      ${editable ? `<button class="btn sm primary" data-act="fill-obj" data-id="${o.Id}">${need ? '✎ تعبئة المستهدف' : 'تعديل'}</button>` : ''}
+      ${canDel ? `<button class="btn sm danger" data-act="del" data-kind="objectives" data-id="${o.Id}">حذف</button>` : ''}
+    </div></div>
+    ${cs.length ? `<div class="thread">${cs.map((c) => commentThread(c, true)).join('')}</div>` : ''}
+  </div>`;
+}
+function sectorItem(kind, it, editable, byEntity) {
+  const cs = byEntity[`${entityType(kind)}#${it.Id}`] || [];
+  const base = itemCard(kind, it, { edit: editable, del: editable });
+  if (!cs.length) return base;
+  return base.replace('</div></div></div>', `</div></div><div class="thread">${cs.map((c) => commentThread(c, true)).join('')}</div></div>`);
 }
 
 function workflowButtons(p) {
@@ -475,22 +603,29 @@ function workflowButtons(p) {
   return b.join('');
 }
 
-function itemCard(kind, it, canEdit) {
+function itemCard(kind, it, caps) {
+  if (typeof caps === 'boolean') caps = { edit: caps, del: caps };
+  caps = caps || {};
   const label = kind === 'initiatives' ? it.Name : it.Title;
   const aligned = it.StrategicObjectiveId ? `<span class="badge g">مرتبط بالاستراتيجية</span>` : `<span class="badge w">غير مرتبط</span>`;
+  let origin = '', needFill = '';
+  if (kind === 'objectives') {
+    origin = it.Origin === 'PLANNING' ? `<span class="badge b">مُسند من التخطيط</span>` : `<span class="badge n">مضاف من القطاع</span>`;
+    if (!it.AnnualTarget) needFill = `<span class="badge w">بحاجة لتعبئة المستهدف</span>`;
+  }
   let meta = '';
-  if (kind === 'objectives') meta = `<span><b>المستهدف:</b> ${esc(it.AnnualTarget || '—')}</span><span><b>الأساس:</b> ${esc(it.Baseline || '—')}</span><span><b>الاستحقاق:</b> ${fmtDate(it.DueDate)}</span>`;
+  if (kind === 'objectives') meta = `<span><b>المستهدف:</b> ${esc(it.AnnualTarget || '—')}</span><span><b>الأساس:</b> ${esc(it.Baseline || '—')}</span><span><b>الوحدة:</b> ${esc(it.MeasurementUnit || '—')}</span><span><b>الاستحقاق:</b> ${fmtDate(it.DueDate)}</span>`;
   if (kind === 'initiatives') meta = `<span>${badge(PRIORITY, it.Priority)}</span><span><b>المستهدف:</b> ${esc(it.Target || '—')}</span><span><b>الميزانية:</b> ${money(it.BudgetEstimate)}</span>`;
   if (kind === 'challenges') meta = `<span><b>الأثر:</b> ${esc(it.Impact || '—')}</span>${it.RequiresExecutiveDecision ? '<span class="badge r">يحتاج قرار تنفيذي</span>' : ''}`;
   const off = (kind !== 'objectives' && can('offsite.manage')) ? `<button class="btn sm ghost" data-act="offsite-flag" data-kind="${kind}" data-id="${it.Id}" data-flag="${it.DiscussInOffsite ? 0 : 1}">${it.DiscussInOffsite ? '★ في الـOffsite' : '☆ للـOffsite'}</button>` : '';
-  return `<div class="item"><div class="it-head">
-    <div><h4>${esc(label)} ${aligned}</h4><div class="soft" style="font-size:12.5px">${esc(it.Description || '')}</div>
+  return `<div class="item ${needFill ? 'need-fill' : ''}"><div class="it-head">
+    <div><h4>${esc(label)} ${aligned} ${origin} ${needFill}</h4><div class="soft" style="font-size:12.5px">${esc(it.Description || '')}</div>
       <div class="meta">${meta}</div></div>
     <div class="btn-row">
       <button class="btn sm ghost" data-act="timeline" data-type="${entityType(kind)}" data-id="${it.Id}">⏱</button>
       ${off}
-      ${canEdit ? `<button class="btn sm" data-act="edit" data-kind="${kind}" data-id="${it.Id}">تعديل</button>
-      <button class="btn sm danger" data-act="del" data-kind="${kind}" data-id="${it.Id}">حذف</button>` : ''}
+      ${caps.edit ? `<button class="btn sm" data-act="edit" data-kind="${kind}" data-id="${it.Id}">تعديل</button>` : ''}
+      ${caps.del ? `<button class="btn sm danger" data-act="del" data-kind="${kind}" data-id="${it.Id}">حذف</button>` : ''}
     </div></div></div>`;
 }
 const entityType = (kind) => ({ objectives: 'AnnualObjective', initiatives: 'Initiative', challenges: 'Challenge', dependencies: 'Dependency' }[kind]);
@@ -733,6 +868,27 @@ function fieldHtml(f, val) {
   if (f.type === 'select') return `<div class="field ${f.req ? 'req' : ''}"><label>${f.label}</label><select name="${f.name}"><option value="">—</option>${f.options.map((o) => `<option value="${esc(o.v)}" ${String(o.v) === String(v) ? 'selected' : ''}>${esc(o.t)}</option>`).join('')}</select></div>`;
   return `<div class="field ${f.req ? 'req' : ''}"><label>${f.label}</label><input name="${f.name}" type="${f.type || 'text'}" value="${esc(v)}" /></div>`;
 }
+// Sandbox-safe replacements for window.prompt / window.confirm (blocked in the
+// hosted demo iframe). Return a Promise.
+function promptModal(title, label, initial) {
+  return new Promise((resolve) => {
+    const m = modal(title, `<div class="field"><label>${esc(label)}</label><textarea id="pmv" autofocus>${esc(initial || '')}</textarea></div>`,
+      `<button class="btn primary" data-ok>حفظ</button><button class="btn ghost" data-close>إلغاء</button>`);
+    let done = false;
+    m.querySelector('[data-ok]').addEventListener('click', () => { done = true; const v = m.querySelector('#pmv').value; m.remove(); resolve(v); });
+    m.addEventListener('click', (e) => { if ((e.target === m || e.target.hasAttribute('data-close')) && !done) resolve(null); });
+    setTimeout(() => m.querySelector('#pmv')?.focus(), 30);
+  });
+}
+function confirmModal(msg) {
+  return new Promise((resolve) => {
+    const m = modal('تأكيد', `<p style="margin:0">${esc(msg)}</p>`, `<button class="btn danger" data-ok>تأكيد</button><button class="btn ghost" data-close>إلغاء</button>`);
+    let done = false;
+    m.querySelector('[data-ok]').addEventListener('click', () => { done = true; m.remove(); resolve(true); });
+    m.addEventListener('click', (e) => { if ((e.target === m || e.target.hasAttribute('data-close')) && !done) resolve(false); });
+  });
+}
+
 function openForm(title, fields, values, onSubmit) {
   const grid = fields.filter((f) => !f.full).map((f) => fieldHtml(f, values[f.name])).join('');
   const full = fields.filter((f) => f.full).map((f) => fieldHtml(f, values[f.name])).join('');
@@ -801,7 +957,7 @@ async function addEntity(kind, planId) {
   const fields = ENTITY_FIELDS[kind]();
   openForm('إضافة عنصر', fields, {}, async (data) => {
     await POST(`/api/${kind}`, { ...data, SectorPlanId: planId });
-    toast('تمت الإضافة'); viewSectorPlan(planId);
+    toast('تمت الإضافة'); refreshPlan(planId);
   });
 }
 async function editEntity(kind, id) {
@@ -810,7 +966,43 @@ async function editEntity(kind, id) {
   const fields = ENTITY_FIELDS[kind]();
   openForm('تعديل عنصر', fields, it, async (data) => {
     await PUT(`/api/${kind}/${id}`, { ...data, RowVersion: it.RowVersion });
-    toast('تم الحفظ'); viewSectorPlan(it.SectorPlanId);
+    toast('تم الحفظ'); refreshPlan(it.SectorPlanId);
+  });
+}
+
+// Focused "fill" form the sector uses on an assigned indicator (targets only,
+// plus title/desc when it's their own added indicator).
+async function fillObjective(id) {
+  const o = await GET(`/api/objectives/${id}`);
+  const own = o.Origin !== 'PLANNING';
+  const fields = [
+    ...(own ? [{ name: 'Title', label: 'اسم المؤشر', req: true, full: true }] : []),
+    { name: 'Baseline', label: 'خط الأساس (Baseline)', req: true },
+    { name: 'AnnualTarget', label: 'المستهدف السنوي', req: true },
+    { name: 'MeasurementUnit', label: 'وحدة القياس' },
+    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
+    ...(own ? [{ name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() }] : []),
+    { name: 'Reason', label: 'سبب التعديل (اختياري)', full: true },
+  ];
+  openForm(own ? 'تعديل المؤشر' : 'تعبئة المؤشر المُسند', fields, o, async (data) => {
+    await PUT(`/api/objectives/${id}`, { ...data, RowVersion: o.RowVersion });
+    toast('تم حفظ المؤشر'); refreshPlan(o.SectorPlanId);
+  });
+}
+
+// Planning adds an assigned indicator (no targets — the sector fills them).
+async function addIndicator(planId) {
+  const fields = [
+    { name: 'Title', label: 'اسم المؤشر', req: true, full: true },
+    { name: 'Description', label: 'وصف مختصر', type: 'textarea', full: true },
+    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
+    { name: 'StrategicKpiId', label: 'مؤشر استراتيجي', type: 'select', options: kpiOptions() },
+    { name: 'MeasurementUnit', label: 'وحدة القياس' },
+    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
+  ];
+  openForm('إسناد مؤشر للقطاع', fields, { MeasurementUnit: '%' }, async (data) => {
+    await POST('/api/objectives', { ...data, SectorPlanId: planId, Origin: 'PLANNING' });
+    toast('تم إسناد المؤشر للقطاع'); viewSectorPlan(planId);
   });
 }
 
@@ -851,13 +1043,15 @@ const ACTIONS = {
 
   add: (el) => addEntity(el.dataset.kind, Number(el.dataset.plan)),
   edit: (el) => editEntity(el.dataset.kind, Number(el.dataset.id)),
-  del: async (el) => { if (!confirm('تأكيد الحذف؟')) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); viewSectorPlan(it.SectorPlanId); },
+  'fill-obj': (el) => fillObjective(Number(el.dataset.id)),
+  'add-indicator': (el) => addIndicator(Number(el.dataset.plan)),
+  del: async (el) => { if (!(await confirmModal('تأكيد حذف هذا العنصر؟'))) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); refreshPlan(it.SectorPlanId); },
 
   'submit-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/submit`); toast('أُرسلت الخطة للمراجعة'); viewSectorPlan(Number(el.dataset.id)); },
   'start-review': async (el) => { await POST(`/api/plans/${el.dataset.id}/start-review`); toast('بدأت المراجعة'); route(); },
-  'return-plan': async (el) => { const reason = prompt('سبب الإعادة للتعديل:'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/return`, { reason }); toast('أُعيدت الخطة'); route(); },
-  'approve-plan': async (el) => { await POST(`/api/plans/${el.dataset.id}/approve`); toast('تم اعتماد الخطة ✔'); route(); },
-  'reopen-plan': async (el) => { const reason = prompt('سبب إعادة الفتح:'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/reopen`, { reason }); toast('أُعيد فتح الخطة'); route(); },
+  'return-plan': async (el) => { const reason = await promptModal('إعادة الخطة للتعديل', 'سبب الإعادة والملاحظات للقطاع'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/return`, { reason }); toast('أُعيدت الخطة للقطاع'); route(); },
+  'approve-plan': async (el) => { if (!(await confirmModal('اعتماد خطة القطاع نهائيًا؟'))) return; await POST(`/api/plans/${el.dataset.id}/approve`); toast('تم اعتماد الخطة ✔'); route(); },
+  'reopen-plan': async (el) => { const reason = await promptModal('إعادة فتح الخطة', 'سبب إعادة الفتح'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/reopen`, { reason }); toast('أُعيد فتح الخطة'); route(); },
 
   'offsite-flag': async (el) => { await POST(`/api/${el.dataset.kind}/${el.dataset.id}/offsite-flag`, { flag: el.dataset.flag === '1' }); toast('تم التحديث'); route(); },
   timeline: async (el) => { const { timeline } = await GET(`/api/timeline?entityType=${el.dataset.type}&entityId=${el.dataset.id}`); const { versions } = await GET(`/api/versions?entityType=${el.dataset.type}&entityId=${el.dataset.id}`);

@@ -255,15 +255,21 @@ on('POST', '/api/plans/:id/reopen', { permission: 'plan.approve' }, async (ctx) 
   workflow.reopenPlan(Number(ctx.params.id), ctx.user, ctx.ip, ctx.body && ctx.body.reason));
 
 // ==================== PLANNING ITEMS (CRUD) ====================
+// Objectives may be edited by the sector (plan.edit) OR prepared by planning
+// (strategy.manage); the finer origin-based rules live in entities.js.
+function assertEntityPermission(ctx, name) {
+  if (!ctx.user) throw new HttpError(401, 'يلزم تسجيل الدخول');
+  const ok = name === 'objectives'
+    ? (rbac.can(ctx.user, 'plan.edit') || rbac.can(ctx.user, 'strategy.manage'))
+    : rbac.can(ctx.user, 'plan.edit');
+  if (!ok) throw new HttpError(403, 'لا تملك الصلاحية المطلوبة');
+}
 for (const name of Object.keys(entities.ENTITIES)) {
   on('GET', `/api/${name}`, async (ctx) => ({ items: entities.list(name, ctx.query) }));
   on('GET', `/api/${name}/:id`, async (ctx) => entities.getOne(name, Number(ctx.params.id)));
-  on('POST', `/api/${name}`, { permission: name === 'dependencies' ? 'plan.edit' : 'plan.edit' }, async (ctx) =>
-    entities.create(name, ctx.body || {}, ctx.user, ctx.ip));
-  on('PUT', `/api/${name}/:id`, { permission: 'plan.edit' }, async (ctx) =>
-    entities.updateEntity(name, Number(ctx.params.id), ctx.body || {}, ctx.user, ctx.ip));
-  on('DELETE', `/api/${name}/:id`, { permission: 'plan.edit' }, async (ctx) =>
-    entities.softDelete(name, Number(ctx.params.id), ctx.user, ctx.ip));
+  on('POST', `/api/${name}`, async (ctx) => { assertEntityPermission(ctx, name); return entities.create(name, ctx.body || {}, ctx.user, ctx.ip); });
+  on('PUT', `/api/${name}/:id`, async (ctx) => { assertEntityPermission(ctx, name); return entities.updateEntity(name, Number(ctx.params.id), ctx.body || {}, ctx.user, ctx.ip); });
+  on('DELETE', `/api/${name}/:id`, async (ctx) => { assertEntityPermission(ctx, name); return entities.softDelete(name, Number(ctx.params.id), ctx.user, ctx.ip); });
 }
 
 // Toggle "discuss in offsite" flag (section 20). Planning/offsite owners curate

@@ -101,6 +101,7 @@ CREATE TABLE AnnualObjectives (
   StrategicKpiId INT NULL FOREIGN KEY REFERENCES StrategicKPIs(Id),
   Baseline NVARCHAR(100), AnnualTarget NVARCHAR(100), MeasurementUnit NVARCHAR(50), DueDate DATE,
   BusinessRationale NVARCHAR(MAX), ExpectedImpact NVARCHAR(MAX), Status NVARCHAR(30) NOT NULL DEFAULT 'DRAFT',
+  Origin NVARCHAR(20) NOT NULL DEFAULT 'SECTOR',  -- PLANNING (assigned) | SECTOR (added)
   IsDeleted BIT NOT NULL DEFAULT 0, CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(), CreatedBy INT NULL,
   UpdatedAt DATETIME2 NULL, UpdatedBy INT NULL, RowVersion ROWVERSION);
 

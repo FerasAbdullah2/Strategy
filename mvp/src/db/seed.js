@@ -33,6 +33,7 @@ function seed({ force = false } = {}) {
     const strategy = seedStrategy();
     seedNotificationRules();
     const cycle = seedCycle(sectors, users);
+    seedPreparedIndicators({ sectors, users, strategy, cycle });
     seedSamplePlan({ sectors, users, strategy, cycle });
   });
   return { skipped: false };
@@ -174,6 +175,30 @@ function seedCycle(sectors, users) {
     plans[s.code] = planId;
   });
   return { cycleId, plans, year };
+}
+
+// ---- Planning-prepared indicators, assigned to each sector ----------
+function seedPreparedIndicators({ sectors, users, strategy, cycle }) {
+  const admin = users.planadmin.id;
+  const objs = strategy.objectives;
+  const prepared = {
+    STRAT: [['نسبة تبني الخدمات الرقمية', 0], ['نضج التخطيط الاستراتيجي', 1]],
+    COMM: [['تغطية شبكات الجيل الخامس', 2], ['رضا مستخدمي خدمات الاتصالات', 3]],
+    SPACE: [['عدد المشاريع الفضائية الوطنية', 4], ['نمو الاستثمار في قطاع الفضاء', 4]],
+    TECH: [['تبني حلول الذكاء الاصطناعي', 6], ['جاهزية البنية التقنية', 0]],
+    CORP: [['كفاءة العمليات الداخلية', 7], ['رضا الموظفين', 6]],
+  };
+  Object.entries(prepared).forEach(([code, list]) => {
+    list.forEach(([title, si]) => {
+      const so = objs[si % objs.length];
+      db.insert('AnnualObjectives', {
+        SectorPlanId: cycle.plans[code], SectorId: sectors[code].id, Title: title,
+        Description: 'مؤشر مُسند من فريق التخطيط — يرجى تعبئة خط الأساس والمستهدف السنوي.',
+        StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, MeasurementUnit: '%',
+        DueDate: '2027-12-31', Status: 'DRAFT', Origin: 'PLANNING', CreatedBy: admin,
+      });
+    });
+  });
 }
 
 // ---- Sample content for the STRAT sector ---------------------------

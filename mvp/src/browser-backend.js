@@ -98,9 +98,26 @@
     const plans = {};
     Object.values(sectors).forEach((s) => { insert('PlanningCycleSectors', { PlanningCycleId: cycleId, SectorId: s.id }); plans[s.code] = insert('SectorPlans', { PlanningCycleId: cycleId, SectorId: s.id, Status: 'DRAFT', CurrentRound: 0, CreatedAt: nowIso(), RowVersion: 1 }); });
 
-    // sample STRAT content
+    // Planning prepares indicators (Origin=PLANNING) for EVERY sector — the
+    // sector then fills baseline/target and may add its own (Origin=SECTOR).
+    const admin = users.planadmin;
+    const prepared = {
+      STRAT: [['نسبة تبني الخدمات الرقمية', 0], ['نضج التخطيط الاستراتيجي', 1]],
+      COMM: [['تغطية شبكات الجيل الخامس', 2], ['رضا مستخدمي خدمات الاتصالات', 3]],
+      SPACE: [['عدد المشاريع الفضائية الوطنية', 4], ['نمو الاستثمار في قطاع الفضاء', 4]],
+      TECH: [['تبني حلول الذكاء الاصطناعي', 6], ['جاهزية البنية التقنية', 0]],
+      CORP: [['كفاءة العمليات الداخلية', 7], ['رضا الموظفين', 6]],
+    };
+    Object.entries(prepared).forEach(([code, list]) => {
+      list.forEach(([title, si]) => {
+        const s = strat[si % strat.length];
+        insert('AnnualObjectives', { SectorPlanId: plans[code], SectorId: sectors[code].id, Title: title, Description: 'مؤشر مُسند من فريق التخطيط — يرجى تعبئة خط الأساس والمستهدف السنوي.', OwnerUserId: null, StrategicObjectiveId: s.objectiveId, StrategicKpiId: s.kpiId, Baseline: null, AnnualTarget: null, MeasurementUnit: '%', DueDate: '2027-12-31', Status: 'DRAFT', Origin: 'PLANNING', IsDeleted: 0, CreatedBy: admin, CreatedAt: nowIso(), RowVersion: 1 });
+      });
+    });
+
+    // sample STRAT content (an objective the sector already filled + added)
     const planId = plans.STRAT, sid = sectors.STRAT.id, owner = users.owner_strat, so = strat[0];
-    const objId = insert('AnnualObjectives', { SectorPlanId: planId, SectorId: sid, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%', Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, Baseline: '75%', AnnualTarget: '85%', MeasurementUnit: '%', DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.', ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    const objId = insert('AnnualObjectives', { SectorPlanId: planId, SectorId: sid, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%', Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, Baseline: '75%', AnnualTarget: '85%', MeasurementUnit: '%', DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.', ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', Origin: 'SECTOR', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
     insert('Initiatives', { SectorPlanId: planId, SectorId: sid, AnnualObjectiveId: objId, Name: 'منصة الخدمات الرقمية الموحدة', Description: 'بناء بوابة موحدة لكل الخدمات.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, StartDate: '2027-01-01', EndDate: '2027-10-31', ExpectedOutcome: 'تقليل زمن إنجاز الخدمة 40%', Kpi: 'زمن الإنجاز', Target: '3 أيام', BudgetEstimate: 2500000, Priority: 'HIGH', Dependency: 'قطاع التقنية', Risk: 'تأخر التكامل', SupportRequired: 'فريق تطوير', Status: 'DRAFT', DiscussInOffsite: 0, IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
     const chId = insert('Challenges', { SectorPlanId: planId, SectorId: sid, Title: 'نقص الكوادر التقنية المتخصصة', Description: 'صعوبة استقطاب مطورين ذوي خبرة.', StrategicObjectiveId: so.objectiveId, Impact: 'تأخر تنفيذ المبادرات.', RootCause: 'منافسة سوق العمل.', ProposedSolution: 'برنامج استقطاب وتأهيل.', SupportRequired: 'دعم التمكين المؤسسي', RequiresExecutiveDecision: 1, DiscussInOffsite: 0, Status: 'OPEN', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
     insert('ChallengeSectors', { ChallengeId: chId, SectorId: sid });
@@ -168,7 +185,7 @@
 
   // entity CRUD config
   const ENT = {
-    objectives: { table: 'AnnualObjectives', type: 'AnnualObjective', scope: 'plan', fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status'], versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'] },
+    objectives: { table: 'AnnualObjectives', type: 'AnnualObjective', scope: 'plan', fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status', 'Origin'], versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'] },
     initiatives: { table: 'Initiatives', type: 'Initiative', scope: 'plan', fields: ['AnnualObjectiveId', 'Name', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'StartDate', 'EndDate', 'ExpectedOutcome', 'Kpi', 'Target', 'BudgetEstimate', 'Priority', 'Dependency', 'Risk', 'SupportRequired', 'Status', 'DiscussInOffsite'], versioned: ['Name', 'Target', 'BudgetEstimate', 'Priority', 'EndDate', 'Status'] },
     challenges: { table: 'Challenges', type: 'Challenge', scope: 'plan', fields: ['Title', 'Description', 'AnnualObjectiveId', 'InitiativeId', 'StrategicObjectiveId', 'Impact', 'RootCause', 'ProposedSolution', 'SupportRequired', 'RequiresExecutiveDecision', 'DiscussInOffsite', 'Status'], versioned: ['Title', 'Status', 'RequiresExecutiveDecision'] },
     dependencies: { table: 'Dependencies', type: 'Dependency', scope: 'cycle', fields: ['PlanningCycleId', 'RequestingSectorId', 'SupportingSectorId', 'InitiativeId', 'Description', 'RequiredByDate', 'Status', 'Comment'], versioned: ['Status', 'RequiredByDate'] },
@@ -260,9 +277,9 @@
     // ---- entities CRUD ----
     if (ENT[seg[0]] && seg[1] === undefined && method === 'GET') return { items: listEntity(seg[0], query) };
     if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'GET') return getEntity(seg[0], Number(seg[1]));
-    if (ENT[seg[0]] && seg[1] === undefined && method === 'POST') { const u = P('plan.edit'); return createEntity(seg[0], body, u); }
-    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'PUT') { const u = P('plan.edit'); return updateEntity(seg[0], Number(seg[1]), body, u); }
-    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'DELETE') { const u = P('plan.edit'); return deleteEntity(seg[0], Number(seg[1]), u); }
+    if (ENT[seg[0]] && seg[1] === undefined && method === 'POST') { const u = entUser(seg[0]); return createEntity(seg[0], body, u); }
+    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'PUT') { const u = entUser(seg[0]); return updateEntity(seg[0], Number(seg[1]), body, u); }
+    if (ENT[seg[0]] && seg[1] && seg[2] === undefined && method === 'DELETE') { const u = entUser(seg[0]); return deleteEntity(seg[0], Number(seg[1]), u); }
     if ((seg[0] === 'initiatives' || seg[0] === 'challenges') && seg[2] === 'offsite-flag' && method === 'POST') { const u = P('offsite.manage'); const c = ENT[seg[0]]; const flag = body.flag ? 1 : 0; upd(c.table, Number(seg[1]), { DiscussInOffsite: flag }); timeline(c.type, Number(seg[1]), flag ? 'تحديد للمناقشة في الـOffsite' : 'إلغاء التحديد', null, u.id); return { ok: true, flag }; }
 
     // ---- comments ----
@@ -378,11 +395,45 @@
   function decide(caseId, body, user) { if (!['APPROVE_SECTOR', 'APPROVE_PLANNING', 'REQUEST_MODIFICATION', 'OTHER'].includes(body.decision)) throw err(400, 'نوع قرار غير صحيح'); const dc = find('DecisionCases', (x) => x.Id === caseId); if (!dc) throw err(404, 'حالة القرار غير موجودة'); if (dc.Status === 'DECIDED') throw err(409, 'تم إصدار القرار مسبقًا'); insert('ExecutiveDecisions', { DecisionCaseId: caseId, Decision: body.decision, Comment: body.comment || null, DecidedBy: user.id, DecidedAt: nowIso() }); dc.Status = 'DECIDED'; dc.RowVersion = (dc.RowVersion || 1) + 1; if (dc.ReviewCommentId) { const rc = find('ReviewComments', (x) => x.Id === dc.ReviewCommentId); if (rc) rc.Status = body.decision === 'REQUEST_MODIFICATION' ? 'RESPONDED' : 'RESOLVED'; } doneTasks('DecisionCase', caseId, 'EXEC_DECISION'); audit(user.id, 'EXECUTIVE_DECISION', 'DecisionCase', caseId, null, body.decision); timeline('DecisionCase', caseId, 'قرار تنفيذي: ' + body.decision, body.comment, user.id); if (dc.EntityType) timeline(dc.EntityType, dc.EntityId, 'قرار تنفيذي: ' + body.decision, body.comment, user.id); emit('EXECUTIVE_DECISION', { recipients: planningTeam().concat(sectorUsers(dc.SectorId)), entityType: 'DecisionCase', entityId: caseId, ctx: { subject: dc.Topic }, link: '/#/decisions/' + caseId }); return dc; }
 
   // ---------- entity crud ----------
+  const canPrepare = (u) => u.permissions.includes('strategy.manage');
+  // permission wrapper for entity routes: objectives are editable by the sector
+  // (plan.edit) OR by planning during preparation (strategy.manage).
+  function entUser(name) { const u = requireUser(); if (name === 'objectives') { if (!u.permissions.includes('plan.edit') && !canPrepare(u)) throw err(403, 'لا تملك الصلاحية المطلوبة'); } else { requirePerm(u, 'plan.edit'); } return u; }
+  // Access rule for an indicator (AnnualObjective) on a plan.
+  function assertObj(plan, user, mode, existingOrigin) {
+    if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن التعديل بعد إرسال الخطة (يجب إعادتها أولًا)');
+    const owns = user.permissions.includes('plan.edit') && plan.SectorId === user.sectorId;
+    const prep = canPrepare(user);
+    if (!owns && !prep) throw err(403, 'لا تملك صلاحية التعديل على هذه الخطة');
+    if (mode === 'delete' && existingOrigin === 'PLANNING' && !prep) throw err(403, 'لا يمكن حذف مؤشر مُسند من فريق التخطيط — يمكنك تعبئة مستهدفه فقط.');
+    return { owns, prep };
+  }
   function listEntity(name, query) { const c = ENT[name]; let rows = where(c.table, (r) => !r.IsDeleted); if (query.planId) rows = rows.filter((r) => r.SectorPlanId === Number(query.planId)); if (query.sectorId) rows = rows.filter((r) => r.SectorId === Number(query.sectorId)); if (query.cycleId && c.scope === 'cycle') rows = rows.filter((r) => r.PlanningCycleId === Number(query.cycleId)); if (query.status) rows = rows.filter((r) => r.Status === query.status); return rows.sort((a, b) => b.Id - a.Id); }
   function getEntity(name, id) { const c = ENT[name]; const r = find(c.table, (x) => x.Id === id && !x.IsDeleted); if (!r) throw err(404, 'العنصر غير موجود'); return r; }
-  function createEntity(name, data, user) { const c = ENT[name]; const payload = pick(data, c.fields); if (c.scope === 'plan') { const plan = assertEditable(Number(data.SectorPlanId), user); payload.SectorPlanId = Number(data.SectorPlanId); payload.SectorId = plan.SectorId; } else { payload.PlanningCycleId = Number(data.PlanningCycleId); } payload.CreatedBy = user.id; payload.IsDeleted = 0; payload.CreatedAt = nowIso(); payload.RowVersion = 1; const id = insert(c.table, payload); audit(user.id, 'CREATE', c.type, id, null, payload); timeline(c.type, id, 'تم الإنشاء', null, user.id); return getEntity(name, id); }
-  function updateEntity(name, id, data, user) { const c = ENT[name]; const before = getEntity(name, id); if (c.scope === 'plan') assertEditable(before.SectorPlanId, user); const payload = pick(data, c.fields); if (Object.keys(payload).length === 0) return before; if (data.RowVersion !== undefined && before.RowVersion !== undefined && Number(data.RowVersion) !== before.RowVersion) throw err(409, 'تم تعديل العنصر من مستخدم آخر. حدّث الصفحة وأعد المحاولة.', 'CONCURRENCY'); const snap = Object.assign({}, before); payload.UpdatedBy = user.id; payload.UpdatedAt = nowIso(); payload.RowVersion = (before.RowVersion || 1) + 1; upd(c.table, id, payload); const after = getEntity(name, id); c.versioned.forEach((f) => version(c.type, id, f, snap[f], after[f], data.Reason, user.id)); audit(user.id, 'EDIT', c.type, id, pick(snap, c.versioned), pick(after, c.versioned)); timeline(c.type, id, 'تم التعديل', data.Reason || null, user.id); return after; }
-  function deleteEntity(name, id, user) { const c = ENT[name]; const before = getEntity(name, id); if (c.scope === 'plan') assertEditable(before.SectorPlanId, user); upd(c.table, id, { IsDeleted: 1, UpdatedBy: user.id, UpdatedAt: nowIso() }); audit(user.id, 'DELETE', c.type, id); timeline(c.type, id, 'تم الحذف', null, user.id); return { deleted: true }; }
+  function createEntity(name, data, user) {
+    const c = ENT[name]; const payload = pick(data, c.fields);
+    if (c.scope === 'plan') {
+      const planId = Number(data.SectorPlanId); const plan = find('SectorPlans', (p) => p.Id === planId); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
+      if (name === 'objectives') { const acc = assertObj(plan, user, 'create'); payload.Origin = acc.owns ? 'SECTOR' : 'PLANNING'; }
+      else assertEditable(planId, user);
+      payload.SectorPlanId = planId; payload.SectorId = plan.SectorId;
+    } else { payload.PlanningCycleId = Number(data.PlanningCycleId); }
+    payload.CreatedBy = user.id; payload.IsDeleted = 0; payload.CreatedAt = nowIso(); payload.RowVersion = 1;
+    const id = insert(c.table, payload); audit(user.id, 'CREATE', c.type, id, null, payload); timeline(c.type, id, 'تم الإنشاء', null, user.id); return getEntity(name, id);
+  }
+  function updateEntity(name, id, data, user) {
+    const c = ENT[name]; const before = getEntity(name, id);
+    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'update', before.Origin); else assertEditable(before.SectorPlanId, user); }
+    const payload = pick(data, c.fields); delete payload.Origin; if (Object.keys(payload).length === 0) return before;
+    if (data.RowVersion !== undefined && before.RowVersion !== undefined && Number(data.RowVersion) !== before.RowVersion) throw err(409, 'تم تعديل العنصر من مستخدم آخر. حدّث الصفحة وأعد المحاولة.', 'CONCURRENCY');
+    const snap = Object.assign({}, before); payload.UpdatedBy = user.id; payload.UpdatedAt = nowIso(); payload.RowVersion = (before.RowVersion || 1) + 1; upd(c.table, id, payload);
+    const after = getEntity(name, id); c.versioned.forEach((f) => version(c.type, id, f, snap[f], after[f], data.Reason, user.id)); audit(user.id, 'EDIT', c.type, id, pick(snap, c.versioned), pick(after, c.versioned)); timeline(c.type, id, 'تم التعديل', data.Reason || null, user.id); return after;
+  }
+  function deleteEntity(name, id, user) {
+    const c = ENT[name]; const before = getEntity(name, id);
+    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'delete', before.Origin); else assertEditable(before.SectorPlanId, user); }
+    upd(c.table, id, { IsDeleted: 1, UpdatedBy: user.id, UpdatedAt: nowIso() }); audit(user.id, 'DELETE', c.type, id); timeline(c.type, id, 'تم الحذف', null, user.id); return { deleted: true };
+  }
 
   // ---------- dashboards ----------
   function dashPlanning(P, query) {

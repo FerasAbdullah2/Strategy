@@ -17,7 +17,7 @@ const ENTITIES = {
     table: 'AnnualObjectives', type: 'AnnualObjective', labelCol: 'Title', scope: 'plan',
     fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId',
       'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale',
-      'ExpectedImpact', 'Status'],
+      'ExpectedImpact', 'Status', 'Origin'],
     versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'],
   },
   initiatives: {
@@ -63,6 +63,23 @@ function assertPlanEditable(planId, user) {
   return plan;
 }
 
+const canPrepare = (user) => user.permissions.includes('strategy.manage');
+
+// Access rule for an indicator (AnnualObjective): the sector edits its own
+// plan (plan.edit), while planning prepares/assigns indicators (strategy.manage).
+function assertObjectiveAccess(plan, user, mode, existingOrigin) {
+  if (!['DRAFT', 'RETURNED'].includes(plan.Status)) {
+    throw new HttpError(409, 'لا يمكن التعديل بعد إرسال الخطة (يجب إعادتها أولًا)');
+  }
+  const owns = user.permissions.includes('plan.edit') && plan.SectorId === user.sectorId;
+  const prep = canPrepare(user);
+  if (!owns && !prep) throw new HttpError(403, 'لا تملك صلاحية التعديل على هذه الخطة');
+  if (mode === 'delete' && existingOrigin === 'PLANNING' && !prep) {
+    throw new HttpError(403, 'لا يمكن حذف مؤشر مُسند من فريق التخطيط — يمكنك تعبئة مستهدفه فقط.');
+  }
+  return { owns, prep };
+}
+
 function pick(data, fields) {
   const out = {};
   for (const f of fields) if (data[f] !== undefined) out[f] = data[f];
@@ -94,7 +111,14 @@ function create(name, data, user, ip) {
 
   if (c.scope === 'plan') {
     const planId = Number(data.SectorPlanId);
-    const plan = assertPlanEditable(planId, user);
+    const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
+    if (!plan) throw new HttpError(404, 'خطة القطاع غير موجودة');
+    if (name === 'objectives') {
+      const acc = assertObjectiveAccess(plan, user, 'create');
+      payload.Origin = acc.owns ? 'SECTOR' : 'PLANNING'; // planning-assigned vs sector-added
+    } else {
+      assertPlanEditable(planId, user);
+    }
     payload.SectorPlanId = planId;
     payload.SectorId = plan.SectorId;
   } else {
@@ -111,9 +135,17 @@ function create(name, data, user, ip) {
 function updateEntity(name, id, data, user, ip) {
   const c = config(name);
   const before = getOne(name, id);
-  if (c.scope === 'plan') assertPlanEditable(before.SectorPlanId, user);
+  if (c.scope === 'plan') {
+    if (name === 'objectives') {
+      const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [before.SectorPlanId]);
+      assertObjectiveAccess(plan, user, 'update', before.Origin);
+    } else {
+      assertPlanEditable(before.SectorPlanId, user);
+    }
+  }
 
   const payload = pick(data, c.fields);
+  delete payload.Origin; // origin is set at creation, never changed on update
   if (Object.keys(payload).length === 0) return before;
 
   // Optimistic concurrency (section 35).
@@ -139,7 +171,14 @@ function updateEntity(name, id, data, user, ip) {
 function softDelete(name, id, user, ip) {
   const c = config(name);
   const before = getOne(name, id);
-  if (c.scope === 'plan') assertPlanEditable(before.SectorPlanId, user);
+  if (c.scope === 'plan') {
+    if (name === 'objectives') {
+      const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [before.SectorPlanId]);
+      assertObjectiveAccess(plan, user, 'delete', before.Origin);
+    } else {
+      assertPlanEditable(before.SectorPlanId, user);
+    }
+  }
   db.update(c.table, id, { IsDeleted: 1, UpdatedBy: user.id, UpdatedAt: new Date().toISOString() });
   audit.log({ userId: user.id, action: 'DELETE', entityType: c.type, entityId: id, ip });
   audit.timeline({ entityType: c.type, entityId: id, event: 'تم الحذف', userId: user.id });

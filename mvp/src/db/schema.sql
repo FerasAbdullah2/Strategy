@@ -188,6 +188,7 @@ CREATE TABLE IF NOT EXISTS AnnualObjectives (
   BusinessRationale   TEXT,
   ExpectedImpact      TEXT,
   Status              TEXT NOT NULL DEFAULT 'DRAFT',
+  Origin              TEXT NOT NULL DEFAULT 'SECTOR',  -- PLANNING (assigned) | SECTOR (added)
   IsDeleted           INTEGER NOT NULL DEFAULT 0,
   CreatedAt           TEXT NOT NULL DEFAULT (datetime('now')),
   CreatedBy           INTEGER REFERENCES Users(Id),
