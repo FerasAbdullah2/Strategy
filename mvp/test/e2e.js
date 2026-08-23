@@ -96,14 +96,8 @@ async function run() {
     SectorPlanId: planId, Title: 'تحسين زمن معالجة الطلبات', AnnualTarget: '80%', Baseline: '60%',
     MeasurementUnit: '%', StrategicObjectiveId: so.Id, StrategicKpiId: strategy.kpis.find((k) => k.StrategicObjectiveId === so.Id).Id,
   });
-  assert(objRes.status === 200, 'المنسق أنشأ هدفًا سنويًا');
+  assert(objRes.status === 200, 'المنسق أنشأ مؤشرًا سنويًا');
   const objId = objRes.body.Id;
-  const initRes = await coord('POST', '/api/initiatives', {
-    SectorPlanId: planId, AnnualObjectiveId: objId, Name: 'أتمتة معالجة الطلبات', Target: '80%',
-    Priority: 'HIGH', StartDate: '2027-01-01', StrategicObjectiveId: so.Id,
-  });
-  assert(initRes.status === 200, 'المنسق أنشأ مبادرة مرتبطة بالاستراتيجية');
-  const initId = initRes.body.Id;
   const chRes = await coord('POST', '/api/challenges', {
     SectorPlanId: planId, Title: 'ضعف التكامل مع الأنظمة القديمة', Impact: 'بطء التنفيذ',
     RequiresExecutiveDecision: 1,
@@ -111,16 +105,15 @@ async function run() {
   assert(chRes.status === 200, 'المنسق أنشأ تحديًا');
   const chId = chRes.body.Id;
 
-  // 6-7. Sector Owner submits.
-  await login(owner, 'owner_strat');
-  const submit = await owner('POST', `/api/plans/${planId}/submit`);
-  assert(submit.status === 200 && submit.body.Status === 'SUBMITTED', 'مسؤول القطاع اعتمد وأرسل الخطة');
+  // 6-7. Single sector account (منسق القطاع) submits.
+  const submit = await coord('POST', `/api/plans/${planId}/submit`);
+  assert(submit.status === 200 && submit.body.Status === 'SUBMITTED', 'منسق القطاع اعتمد وأرسل الخطة');
 
-  // Coordinator can no longer edit after submit (section 12 rule).
-  const blockedEdit = await coord('PUT', `/api/initiatives/${initId}`, { Target: '85%' });
+  // Cannot edit after submit (section 12 rule).
+  const blockedEdit = await coord('PUT', `/api/objectives/${objId}`, { AnnualTarget: '85%' });
   assert(blockedEdit.status === 409, 'مُنع التعديل بعد الإرسال');
 
-  // 8-10. Reviewer receives a task + notification and adds a comment.
+  // 8-10. Reviewer receives a task + notification and adds a comment on the indicator.
   await login(reviewer, 'reviewer');
   const rTasks = (await reviewer('GET', '/api/my/tasks')).body.tasks;
   assert(rTasks.some((t) => t.Type === 'REVIEW'), 'المراجع استلم مهمة مراجعة');
@@ -128,26 +121,29 @@ async function run() {
   assert(rNotif.unread > 0, 'المراجع استلم إشعارًا');
   await reviewer('POST', `/api/plans/${planId}/start-review`);
   const commentRes = await reviewer('POST', '/api/comments', {
-    planId, entityType: 'Initiative', entityId: initId, fieldRef: 'Target',
+    planId, entityType: 'AnnualObjective', entityId: objId, fieldRef: 'AnnualTarget',
     body: 'المستهدف منخفض، يرجى رفعه.',
   });
-  assert(commentRes.status === 200, 'المراجع أضاف ملاحظة على المبادرة');
+  assert(commentRes.status === 200, 'المراجع أضاف ملاحظة على المؤشر');
   const commentId = commentRes.body.Id;
 
-  // 11-13. Sector receives notification+email, returns plan is not needed; they respond after return.
+  // 11-13. Planning returns ONLY the flagged indicator (partial return).
   await login(planning, 'planadmin');
-  await planning('POST', `/api/plans/${planId}/return`, { reason: 'يرجى معالجة الملاحظات' });
+  const ret = await planning('POST', `/api/plans/${planId}/return`, { reason: 'يرجى معالجة الملاحظات', objectiveIds: [objId] });
+  assert(ret.status === 200 && ret.body.Status === 'RETURNED', 'أعاد التخطيط المؤشر المحدد فقط');
+  const flagged = (await coord('GET', `/api/objectives/${objId}`)).body;
+  assert(flagged.NeedsRevision === 1, 'تم تعليم المؤشر بأنه مطلوب تعديله');
   const coordTasks = (await coord('GET', '/api/my/tasks')).body.tasks;
   assert(coordTasks.some((t) => t.Type === 'RESPOND_COMMENT' || t.Type === 'MODIFY'), 'القطاع استلم مهمة للرد/التعديل');
   // Sector raises the target (version history) and responds.
-  const upd = await coord('PUT', `/api/initiatives/${initId}`, { Target: '90%', Reason: 'رفع المستهدف بناءً على الملاحظة' });
-  assert(upd.status === 200 && upd.body.Target === '90%', 'القطاع رفع المستهدف من 80% إلى 90%');
-  const versions = (await coord('GET', `/api/versions?entityType=Initiative&entityId=${initId}`)).body.versions;
-  assert(versions.some((v) => v.FieldName === 'Target' && v.NewValue === '90%'), 'تم تسجيل Version History للمستهدف');
+  const upd = await coord('PUT', `/api/objectives/${objId}`, { AnnualTarget: '90%', Reason: 'رفع المستهدف بناءً على الملاحظة' });
+  assert(upd.status === 200 && upd.body.AnnualTarget === '90%', 'القطاع رفع المستهدف من 80% إلى 90%');
+  const versions = (await coord('GET', `/api/versions?entityType=AnnualObjective&entityId=${objId}`)).body.versions;
+  assert(versions.some((v) => v.FieldName === 'AnnualTarget' && v.NewValue === '90%'), 'تم تسجيل Version History للمستهدف');
   await coord('POST', `/api/comments/${commentId}/respond`, { body: 'تم رفع المستهدف إلى 90%.' });
 
-  // Resubmit for round 2.
-  await owner('POST', `/api/plans/${planId}/submit`);
+  // Resubmit for round 2 (single account).
+  await coord('POST', `/api/plans/${planId}/submit`);
   await reviewer('POST', `/api/plans/${planId}/start-review`);
 
   // 14. Reviewer resolves the comment.
@@ -177,13 +173,12 @@ async function run() {
   assert(approve.status === 200 && approve.body.Status === 'APPROVED', 'تم اعتماد خطة القطاع');
   const emails = (await planning('GET', '/api/admin/emails').catch(() => ({ body: { emails: [] } }))).body;
 
-  // 22-23. Planning flags initiative + challenge for offsite, then auto-collects.
-  await planning('POST', `/api/initiatives/${initId}/offsite-flag`, { flag: true });
+  // 22-23. Planning flags a challenge for offsite, then auto-collects.
   await planning('POST', `/api/challenges/${chId}/offsite-flag`, { flag: true });
   const collect = await planning('POST', '/api/offsite/collect', { cycleId: cyc.Id });
-  assert(collect.status === 200 && collect.body.created >= 2, `تم تجميع عناصر الـOffsite تلقائيًا (${collect.body.created})`);
+  assert(collect.status === 200 && collect.body.created >= 1, `تم تجميع عناصر الـOffsite تلقائيًا (${collect.body.created})`);
   const offsite = (await planning('GET', `/api/offsite?cycleId=${cyc.Id}`)).body;
-  assert(offsite.topics.length >= 2, 'ظهرت المواضيع في Offsite Planning Room');
+  assert(offsite.topics.length >= 1, 'ظهرت المواضيع في Offsite Planning Room');
 
   // 24. Record a final decision + action owner.
   const topic = offsite.topics[0];

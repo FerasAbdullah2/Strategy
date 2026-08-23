@@ -30,6 +30,7 @@ function seed({ force = false } = {}) {
     seedRolesAndPermissions();
     const sectors = seedSectors();
     const users = seedUsers(sectors);
+    seedOrg(sectors);
     const strategy = seedStrategy();
     seedNotificationRules();
     const cycle = seedCycle(sectors, users);
@@ -106,12 +107,22 @@ function seedUsers(sectors) {
   make('exec', 'أحمد التنفيذي', 'Ahmed Executive', 'exec@cst.gov.sa', null, ['EXECUTIVE'], 'E1003');
   make('viewer', 'نورة المشاهدة', 'Noura Viewer', 'viewer@cst.gov.sa', sectors.STRAT.id, ['VIEWER'], 'E1004');
 
-  // One owner + one coordinator per sector.
+  // ONE account per sector: "منسق القطاع" (fills + submits).
   Object.values(sectors).forEach((s, i) => {
-    make(`owner_${s.code.toLowerCase()}`, `مسؤول ${s.ar}`, `Owner ${s.en}`, `owner.${s.code.toLowerCase()}@cst.gov.sa`, s.id, ['SECTOR_OWNER'], `E20${i}0`);
     make(`coord_${s.code.toLowerCase()}`, `منسق ${s.ar}`, `Coordinator ${s.en}`, `coord.${s.code.toLowerCase()}@cst.gov.sa`, s.id, ['SECTOR_COORDINATOR'], `E20${i}1`);
   });
   return users;
+}
+
+// ---- Two-level org (General Administration -> Administration) --------
+function seedOrg(sectors) {
+  Object.values(sectors).forEach((s) => {
+    const g1 = db.insert('GeneralAdmins', { SectorId: s.id, NameAr: 'الإدارة العامة الأولى - ' + s.ar, IsDeleted: 0 });
+    const g2 = db.insert('GeneralAdmins', { SectorId: s.id, NameAr: 'الإدارة العامة الثانية - ' + s.ar, IsDeleted: 0 });
+    db.insert('Admins', { GeneralAdminId: g1, NameAr: 'إدارة التخطيط', IsDeleted: 0 });
+    db.insert('Admins', { GeneralAdminId: g1, NameAr: 'إدارة التشغيل', IsDeleted: 0 });
+    db.insert('Admins', { GeneralAdminId: g2, NameAr: 'إدارة المشاريع', IsDeleted: 0 });
+  });
 }
 
 // ---- Strategy tree --------------------------------------------------
@@ -195,7 +206,8 @@ function seedPreparedIndicators({ sectors, users, strategy, cycle }) {
         SectorPlanId: cycle.plans[code], SectorId: sectors[code].id, Title: title,
         Description: 'مؤشر مُسند من فريق التخطيط — يرجى تعبئة خط الأساس والمستهدف السنوي.',
         StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, MeasurementUnit: '%',
-        DueDate: '2027-12-31', Status: 'DRAFT', Origin: 'PLANNING', CreatedBy: admin,
+        Unit: '%', Polarity: 'ASC', Cumulative: 0, DueDate: '2027-12-31',
+        Status: 'DRAFT', Origin: 'PLANNING', CreatedBy: admin,
       });
     });
   });
@@ -205,42 +217,38 @@ function seedPreparedIndicators({ sectors, users, strategy, cycle }) {
 function seedSamplePlan({ sectors, users, strategy, cycle }) {
   const planId = cycle.plans.STRAT;
   const sectorId = sectors.STRAT.id;
-  const owner = users.owner_strat.id;
+  const coord = users.coord_strat.id;
   const so = strategy.objectives[0];
+  const g1 = db.one('SELECT Id FROM GeneralAdmins WHERE SectorId = ? LIMIT 1', [sectorId]);
+  const a1 = g1 && db.one('SELECT Id FROM Admins WHERE GeneralAdminId = ? LIMIT 1', [g1.Id]);
 
-  const objId = db.insert('AnnualObjectives', {
+  db.insert('AnnualObjectives', {
     SectorPlanId: planId, SectorId: sectorId, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%',
-    Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: owner,
+    Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: coord,
     StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId,
-    Baseline: '75%', AnnualTarget: '85%', MeasurementUnit: '%', DueDate: '2027-12-31',
-    BusinessRationale: 'رفع رضا المستفيدين وتقليل الزيارات الحضورية.',
-    ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', CreatedBy: owner,
-  });
-
-  db.insert('Initiatives', {
-    SectorPlanId: planId, SectorId: sectorId, AnnualObjectiveId: objId,
-    Name: 'منصة الخدمات الرقمية الموحدة', Description: 'بناء بوابة موحدة لكل الخدمات.',
-    OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId,
-    StartDate: '2027-01-01', EndDate: '2027-10-31', ExpectedOutcome: 'تقليل زمن إنجاز الخدمة 40%',
-    Kpi: 'زمن إنجاز الخدمة', Target: '3 أيام', BudgetEstimate: 2500000, Priority: 'HIGH',
-    Dependency: 'قطاع التقنية', Risk: 'تأخر التكامل التقني', SupportRequired: 'فريق تطوير من قطاع التقنية',
-    Status: 'DRAFT', CreatedBy: owner,
+    Baseline: '75%', AnnualTarget: '90%', Achieved: '82%', MeasurementUnit: '%', Unit: '%',
+    Polarity: 'ASC', Cumulative: 0, Formula: '(المعاملات الرقمية ÷ إجمالي المعاملات) × 100',
+    TargetRationale: 'مواكبة مستهدف التحول الرقمي الوطني.',
+    Q1Target: '80%', Q2Target: '84%', Q3Target: '87%', Q4Target: '90%',
+    GeneralAdminId: g1 ? g1.Id : null, AdminId: a1 ? a1.Id : null,
+    DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.',
+    ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', Origin: 'SECTOR', CreatedBy: coord,
   });
 
   const chId = db.insert('Challenges', {
     SectorPlanId: planId, SectorId: sectorId, Title: 'نقص الكوادر التقنية المتخصصة',
     Description: 'صعوبة استقطاب مطورين ذوي خبرة.', StrategicObjectiveId: so.objectiveId,
-    Impact: 'تأخر تنفيذ المبادرات الرقمية.', RootCause: 'منافسة سوق العمل.',
+    Impact: 'تأخر تنفيذ المؤشرات الرقمية.', RootCause: 'منافسة سوق العمل.',
     ProposedSolution: 'برنامج استقطاب وتأهيل داخلي.', SupportRequired: 'دعم من التمكين المؤسسي',
-    RequiresExecutiveDecision: 1, Status: 'OPEN', CreatedBy: owner,
+    RequiresExecutiveDecision: 1, Status: 'OPEN', CreatedBy: coord,
   });
   db.insert('ChallengeSectors', { ChallengeId: chId, SectorId: sectorId });
   db.insert('ChallengeSectors', { ChallengeId: chId, SectorId: sectors.CORP.id });
 
   db.insert('Dependencies', {
     PlanningCycleId: cycle.cycleId, RequestingSectorId: sectorId, SupportingSectorId: sectors.TECH.id,
-    Description: 'الحاجة لفريق تطوير لمنصة الخدمات الرقمية.', RequiredByDate: '2027-02-01',
-    Status: 'PENDING', CreatedBy: owner,
+    Description: 'الحاجة لفريق دعم تقني.', RequiredByDate: '2027-02-01',
+    Status: 'PENDING', CreatedBy: coord,
   });
 }
 

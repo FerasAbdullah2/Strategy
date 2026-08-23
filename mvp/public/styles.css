@@ -240,6 +240,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .close-x { border: none; background: none; font-size: 24px; color: var(--text-soft); line-height: 1; transition: transform .18s, color .18s; }
 .close-x:hover { transform: rotate(90deg); color: var(--danger); }
 
+/* ============ Settings: chips, toggles, pick rows ============ */
+.lchips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lchip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 18px; padding: 5px 12px; font-size: 12.5px; }
+.lx { border: none; background: none; color: var(--danger); font-size: 15px; line-height: 1; cursor: pointer; padding: 0; }
+.lx:hover { transform: scale(1.2); }
+.toggle { width: 26px; height: 26px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ok); font-weight: 800; cursor: pointer; transition: .15s; }
+.toggle.on { background: var(--ok); color: #fff; border-color: var(--ok); box-shadow: var(--glow-teal); }
+.toggle:hover { transform: translateY(-1px); }
+.pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 1px solid var(--surface-2); font-size: 13px; cursor: pointer; }
+.pick-row input { width: 17px; height: 17px; }
+
 /* ============ Prepare-indicators cards ============ */
 .prep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
 .prep-card { text-align: right; font-family: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); padding: 15px 16px; cursor: pointer; transition: transform .18s var(--ease), box-shadow .18s, border-color .18s; }

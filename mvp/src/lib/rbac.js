@@ -45,7 +45,7 @@ const ROLE_DEFAULTS = {
     'plan.view.own', 'plan.edit', 'plan.submit', 'reports.view',
   ],
   SECTOR_COORDINATOR: [
-    'plan.view.own', 'plan.edit', 'reports.view',
+    'plan.view.own', 'plan.edit', 'plan.submit', 'reports.view',
   ],
   EXECUTIVE: [
     'executive.decide', 'reports.view', 'plan.view.all',

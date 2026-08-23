@@ -103,9 +103,11 @@ const can = (p) => S.user && S.user.permissions.includes(p);
 function persona() {
   if (!S.user) return 'guest';
   const p = S.user.permissions;
+  // Full admin and planning roles use the full UI; a pure executive gets the
+  // focused decision view; everyone else gets the simple sector workspace.
+  if (p.includes('system.admin') || p.includes('cycle.manage') || p.includes('review.comment') || p.includes('strategy.manage')) return 'planning';
   if (p.includes('executive.decide')) return 'exec';
-  if (p.includes('plan.view.all') || p.includes('cycle.manage') || p.includes('review.comment') || p.includes('system.admin')) return 'planning';
-  return 'sector'; // sector owner/coordinator/viewer → simple workspace
+  return 'sector';
 }
 
 const NAV_PLANNING = [
@@ -121,7 +123,8 @@ const NAV_PLANNING = [
   { path: 'decisions', icon: '⚖️', label: 'القرارات' },
   { path: 'offsite', icon: '🗓️', label: 'الـOffsite', perm: 'offsite.manage' },
   { path: 'reports', icon: '📊', label: 'التقارير', perm: 'reports.view' },
-  { path: 'admin', icon: '⚙️', label: 'الإدارة', perm: 'system.admin' },
+  { path: 'settings', icon: '⚙️', label: 'الإعدادات', perm: 'system.admin' },
+  { path: 'admin', icon: '🗂️', label: 'المستخدمون والبريد', perm: 'system.admin' },
 ];
 const NAV_SECTOR = [
   { path: 'myplan', icon: '📋', label: 'خطتي' },
@@ -150,11 +153,15 @@ async function init() {
 }
 
 async function loadReference() {
-  const [meta, cycles, strat] = await Promise.all([GET('/api/meta'), GET('/api/cycles'), GET('/api/strategy')]);
+  const [meta, cycles, strat, settings] = await Promise.all([GET('/api/meta'), GET('/api/cycles'), GET('/api/strategy'), GET('/api/settings').catch(() => null)]);
   S.sectors = meta.sectors; S.cycles = cycles.cycles; S.strategy = strat;
+  S.settings = (settings && settings.settings) || { units: ['%'], polarities: [{ code: 'ASC', label: 'تصاعدي' }, { code: 'DESC', label: 'تنازلي' }], steps: ['تعبئة المؤشرات', 'مراجعة الملاحظات', 'الإرسال'], maxReviewRounds: 3 };
   S.cycleId = S.cycles.length ? S.cycles[0].Id : null;
   try { S.users = (await GET('/api/users/lookup')).users; } catch { S.users = []; }
 }
+// Org (two-level departments) loaded on demand for owner dropdowns.
+async function loadOrg(sectorId) { try { return await GET('/api/org?sectorId=' + sectorId); } catch { return { generals: [], admins: [] }; } }
+async function refreshStrategyView() { S.strategy = await GET('/api/strategy'); (location.hash.includes('settings') ? viewSettings : viewAlignment)(); }
 
 // ============ LOGIN ============
 async function renderLogin() {
@@ -243,7 +250,7 @@ const ROUTES = {
   '': viewHome, 'myplan': viewMyPlan, 'tasks': viewTasks, 'plan': viewPlanList, 'prepare': viewPrepare, 'sectors': viewSectors,
   'review': viewReview, 'alignment': viewAlignment, 'challenges': viewChallenges,
   'dependencies': viewDependencies, 'decisions': viewDecisions, 'offsite': viewOffsite,
-  'reports': viewReports, 'admin': viewAdmin,
+  'reports': viewReports, 'settings': viewSettings, 'admin': viewAdmin,
 };
 function parseHash() {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
@@ -420,7 +427,28 @@ async function viewTasks() {
   shell('tasks', 'مهامي');
   try {
     const { tasks } = await GET('/api/my/tasks');
+    // For sector users, show their plan's live status at the top of My Tasks.
+    let statusBanner = '';
+    if (persona() === 'sector' && S.user.sectorId) {
+      try {
+        const cv = await GET(`/api/cycles/${S.cycleId}`);
+        const mine = cv.sectors.find((s) => s.SectorId === S.user.sectorId);
+        if (mine) {
+          const map = {
+            DRAFT: ['info', '📝', 'خطتك مسودة — لم تُرسل بعد', 'أكمل التعبئة ثم اعتمد وأرسل.'],
+            SUBMITTED: ['ok', '📤', 'تم إرسال خطتك بنجاح', 'خطتك الآن لدى فريق التخطيط بانتظار المراجعة.'],
+            UNDER_REVIEW: ['info', '🔍', 'خطتك قيد المراجعة', 'فريق التخطيط يراجع خطتك حاليًا.'],
+            RETURNED: ['warn', '↩️', 'أُعيدت مؤشرات للتعديل', 'عالِج المطلوب في «خطتي» ثم أعد الإرسال.'],
+            APPROVED: ['ok', '✅', 'تم اعتماد خطتك', 'مبارك، خطة قطاعك معتمدة.'],
+          }[mine.Status] || ['info', 'ℹ️', mine.Status, ''];
+          statusBanner = `<div class="banner ${map[0]} big mb"><span class="bi">${map[1]}</span>
+            <div style="flex:1"><b>${esc(map[2])}</b><div class="soft">${esc(map[3])}</div></div>
+            <a class="btn primary sm" href="#/myplan">فتح خطتي</a></div>`;
+        }
+      } catch {}
+    }
     setView(`<div class="page-head"><div><h1>مهامي</h1><div class="desc">العناصر التي تحتاج إجراءً منك</div></div></div>
+      ${statusBanner}
       <div class="card">${tasks.length ? tasks.map(taskRow).join('') : emptyBox('لا توجد مهام حالياً 🎉')}</div>`);
   } catch (e) { setView(errorBox(e)); }
 }
@@ -491,8 +519,6 @@ async function viewSectorPlan(planId) {
       </div>
       <div class="card mb"><div class="card-h"><h3>المؤشرات / الأهداف السنوية</h3><div class="btn-row">${canPrep ? `<button class="btn sm primary" data-act="add-indicator" data-plan="${planId}">＋ مؤشر مُسند</button>` : ''}${canFull ? `<button class="btn sm" data-act="add" data-kind="objectives" data-plan="${planId}">＋ هدف</button>` : ''}</div></div>
         <div>${d.objectives.map((o) => itemCard('objectives', o, objCaps)).join('') || emptyBox('لا توجد مؤشرات بعد')}</div></div>
-      <div class="card mb"><div class="card-h"><h3>المبادرات</h3>${canFull ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
-        <div>${d.initiatives.map((o) => itemCard('initiatives', o, fullCaps)).join('') || emptyBox('لا توجد مبادرات')}</div></div>
       <div class="card"><div class="card-h"><h3>التحديات</h3>${canFull ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
         <div>${d.challenges.map((o) => itemCard('challenges', o, fullCaps)).join('') || emptyBox('لا توجد تحديات')}</div></div>`);
   } catch (e) { setView(errorBox(e)); }
@@ -568,56 +594,39 @@ async function viewMyPlan() {
     const byEntity = {}; comments.forEach((c) => { (byEntity[`${c.EntityType}#${c.EntityId}`] ||= []).push(c); });
     const openComments = comments.filter((c) => ['OPEN', 'RESPONDED', 'DISPUTED'].includes(c.Status));
 
-    const editable = d.stats.editable && can('plan.edit');
-    const canSubmit = d.stats.editable && can('plan.submit');
     const p = d.plan;
+    const returned = p.Status === 'RETURNED';
+    const editable = d.stats.editable && can('plan.edit');   // can touch the plan now
+    const canSubmit = d.stats.editable && can('plan.submit');
     const untargeted = d.objectives.filter((o) => !o.AnnualTarget).length;
     const planId = mine.PlanId;
+    const role = 'منسق القطاع';
+    // Partial return: only flagged indicators are editable while RETURNED.
+    const objEditable = (o) => editable && (!returned || o.NeedsRevision);
+    const flaggedCount = d.objectives.filter((o) => o.NeedsRevision).length;
 
-    const isOwner = can('plan.submit');           // مسؤول القطاع
-    const isCoord = can('plan.edit') && !isOwner;  // منسق القطاع
-    const raised = !!p.RaisedToOwner;
-    const role = isOwner ? 'مسؤول القطاع' : (isCoord ? 'منسق القطاع' : 'مشاهد');
-
-    // status- and role-driven guidance banner + primary action
     let banner, cls;
-    if (p.Status === 'SUBMITTED' || p.Status === 'UNDER_REVIEW') { cls = 'info'; banner = { icon: '🔍', title: 'خطتك قيد المراجعة لدى فريق التخطيط', desc: 'لا يمكن التعديل الآن. سيصلك إشعار عند وجود ملاحظات أو عند الاعتماد.' }; }
-    else if (p.Status === 'APPROVED') { cls = 'ok'; banner = { icon: '✅', title: 'تم اعتماد خطتك', desc: 'خطة القطاع معتمدة واعتُمدت من فريق التخطيط. شكرًا لكم.' }; }
-    else { // DRAFT / RETURNED — role-specific instructions
-      const ret = p.Status === 'RETURNED';
-      if (isCoord) {
-        cls = raised ? 'ok' : (ret ? 'warn' : 'info');
-        banner = raised
-          ? { icon: '⏳', title: 'تم رفع الخطة لمسؤول القطاع', desc: 'بانتظار اعتماد مسؤول القطاع وإرسالها لفريق التخطيط.' }
-          : { icon: ret ? '↩️' : '📝', title: ret ? 'أُعيدت الخطة للتعديل' : 'جهّز خطة قطاعك', desc: (ret ? 'عالِج ملاحظات فريق التخطيط أدناه، ' : '') + 'عبّئ المؤشرات (خط الأساس والمستهدف) وأضِف ما يلزم، ثم اضغط «رفع للمسؤول» لاعتمادها.' };
-      } else if (isOwner) {
-        cls = ret ? 'warn' : 'info';
-        banner = { icon: ret ? '↩️' : '📋', title: ret ? 'أُعيدت الخطة للتعديل' : 'راجع الخطة واعتمدها', desc: (raised ? 'رفعها المنسق لاعتمادك. ' : '') + (ret ? 'عالِج ملاحظات فريق التخطيط أدناه، ' : '') + 'ثم اعتمد الخطة وأرسلها لفريق التخطيط.' };
-      } else { cls = 'info'; banner = { icon: '👁️', title: 'عرض خطة القطاع', desc: 'لديك صلاحية اطّلاع فقط.' }; }
-    }
+    if (p.Status === 'SUBMITTED' || p.Status === 'UNDER_REVIEW') { cls = 'info'; banner = { icon: '🔍', title: 'خطتك مُرسلة وقيد المراجعة لدى فريق التخطيط', desc: 'لا يمكن التعديل الآن. سيصلك إشعار عند وجود ملاحظات أو عند الاعتماد.' }; }
+    else if (p.Status === 'APPROVED') { cls = 'ok'; banner = { icon: '✅', title: 'تم اعتماد خطتك', desc: 'خطة القطاع معتمدة من فريق التخطيط. شكرًا لكم.' }; }
+    else if (returned) { cls = 'warn'; banner = { icon: '↩️', title: `أُعيد ${flaggedCount} مؤشر للتعديل`, desc: 'المطلوب تعديل المؤشرات المميّزة فقط ومعالجة ملاحظاتها، ثم إعادة الإرسال. باقي المؤشرات مقفولة.' }; }
+    else { cls = 'info'; banner = { icon: '📝', title: 'جهّز خطة قطاعك', desc: 'عبّئ المؤشرات (خط الأساس والمستهدف والبيانات) وأضِف التحديات، ثم اعتمد وأرسل للتخطيط.' }; }
 
-    const steps = [
-      { n: '1', t: 'تعبئة المؤشرات', done: d.objectives.length > 0 && untargeted === 0 },
-      { n: '2', t: 'المبادرات', done: d.initiatives.length > 0 },
-      { n: '3', t: 'المراجعة الداخلية', done: raised || isOwner },
-      { n: '4', t: 'الإرسال', done: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(p.Status) },
-    ];
+    const stepNames = S.settings.steps || ['تعبئة المؤشرات', 'مراجعة الملاحظات', 'الإرسال'];
+    const stepDone = [d.objectives.length > 0 && untargeted === 0, openComments.length === 0, ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(p.Status)];
+    const steps = stepNames.map((t, i) => ({ n: String(i + 1), t, done: !!stepDone[i] }));
 
-    let primary = '';
-    if (isOwner && d.stats.editable) primary = `<button class="btn primary lg" data-act="submit-plan" data-id="${planId}">📤 ${raised ? 'اعتماد وإرسال (مرفوعة من المنسق)' : 'اعتماد وإرسال للمراجعة'}</button>`;
-    else if (isCoord && d.stats.editable) primary = raised
-      ? `<span class="badge g" style="font-size:12.5px;padding:8px 14px">✓ تم الرفع للمسؤول — بانتظار الاعتماد</span>`
-      : `<button class="btn purple lg" data-act="raise-plan" data-id="${planId}">⬆️ رفع للمسؤول للاعتماد</button>`;
+    const primary = canSubmit
+      ? `<button class="btn primary lg" data-act="submit-plan" data-id="${planId}">📤 اعتماد وإرسال ${returned ? 'التعديلات' : ''} للتخطيط</button>`
+      : (can('plan.view.own') ? `<span class="soft" style="font-size:12.5px">لديك صلاحية اطّلاع فقط.</span>` : '');
 
     setView(`
       <div class="banner ${cls} big mb"><span class="bi">${banner.icon}</span>
         <div style="flex:1"><b>${esc(banner.title)}</b><div class="soft">${esc(banner.desc)}</div></div>
         <div class="center">${badge(PLAN_STATUS, p.Status)}<div class="soft" style="font-size:11px;margin-top:4px">دورك: ${esc(role)}</div></div></div>
-      ${raised && isOwner ? `<div class="banner warn mb"><span class="bi">⬆️</span><div>رفع منسق القطاع الخطة لاعتمادك. راجعها ثم اضغط «اعتماد وإرسال».</div></div>` : ''}
 
       <div class="grid cols-4 mb">
         ${stat('اكتمال خطتي', d.stats.completion + '<small>%</small>', '🧭')}
-        ${stat('مؤشرات بحاجة تعبئة', untargeted, '📝', untargeted ? 'warn' : 'ok')}
+        ${stat(returned ? 'مؤشرات مطلوب تعديلها' : 'مؤشرات بحاجة تعبئة', returned ? flaggedCount : untargeted, '📝', (returned ? flaggedCount : untargeted) ? 'warn' : 'ok')}
         ${stat('ملاحظات تحتاج معالجة', openComments.length, '💬', openComments.length ? 'warn' : 'ok')}
         ${stat('جولة المراجعة', p.CurrentRound, '🔁')}
       </div>
@@ -628,36 +637,40 @@ async function viewMyPlan() {
         <div class="mt">${bar(d.stats.completion)}</div>
       </div>
 
-      ${p.Status === 'RETURNED' && openComments.length ? `<div class="card mb" style="border-color:#f0d9b0">
-        <div class="card-h"><h3>ملاحظات فريق التخطيط تحتاج معالجة</h3><span class="badge w">${openComments.length}</span></div>
-        ${openComments.map((c) => `<div class="row-between item" style="padding:10px 14px"><div><b>${esc(ENTITY_AR(c.EntityType))}:</b> ${esc(c.Body)}</div>${badge(COMMENT_STATUS, c.Status)}</div>`).join('')}
-        <div class="soft mt" style="font-size:12px">افتح كل عنصر أدناه للرد على ملاحظته مباشرة.</div></div>` : ''}
+      <div class="card mb"><div class="card-h"><h3>① المؤشرات</h3>${editable && !returned ? `<button class="btn sm primary" data-act="add" data-kind="objectives" data-plan="${planId}">＋ إضافة مؤشر</button>` : ''}</div>
+        ${d.objectives.length ? d.objectives.map((o) => sectorIndicator(o, objEditable(o), byEntity, returned)).join('') : emptyBox('لا توجد مؤشرات مُسندة بعد')}</div>
 
-      <div class="card mb"><div class="card-h"><h3>① المؤشرات / الأهداف السنوية</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="objectives" data-plan="${planId}">＋ إضافة مؤشر</button>` : ''}</div>
-        ${d.objectives.length ? d.objectives.map((o) => sectorIndicator(o, editable, byEntity)).join('') : emptyBox('لا توجد مؤشرات مُسندة بعد')}</div>
-
-      <div class="card mb"><div class="card-h"><h3>② المبادرات</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="initiatives" data-plan="${planId}">＋ مبادرة</button>` : ''}</div>
-        ${d.initiatives.length ? d.initiatives.map((o) => sectorItem('initiatives', o, editable, byEntity)).join('') : emptyBox('لا توجد مبادرات — أضف مبادرات لتحقيق مؤشراتك')}</div>
-
-      <div class="card"><div class="card-h"><h3>③ التحديات</h3>${editable ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
-        ${d.challenges.length ? d.challenges.map((o) => sectorItem('challenges', o, editable, byEntity)).join('') : emptyBox('لا توجد تحديات')}</div>`);
+      <div class="card"><div class="card-h"><h3>② التحديات</h3>${editable && !returned ? `<button class="btn sm primary" data-act="add" data-kind="challenges" data-plan="${planId}">＋ تحدٍّ</button>` : ''}</div>
+        ${d.challenges.length ? d.challenges.map((o) => sectorItem('challenges', o, editable && !returned, byEntity)).join('') : emptyBox('لا توجد تحديات')}</div>`);
   } catch (e) { setView(errorBox(e)); }
 }
 
 const ENTITY_AR = (t) => ({ AnnualObjective: 'مؤشر', Initiative: 'مبادرة', Challenge: 'تحدٍّ', Dependency: 'اعتمادية' }[t] || t);
 
-// Guided indicator card for the sector: emphasises "fill baseline + target".
-function sectorIndicator(o, editable, byEntity) {
+// Rich indicator card for the sector.
+function sectorIndicator(o, editable, byEntity, returned) {
   const cs = byEntity[`AnnualObjective#${o.Id}`] || [];
   const need = !o.AnnualTarget;
   const origin = o.Origin === 'PLANNING' ? `<span class="badge b">مُسند من التخطيط</span>` : `<span class="badge n">مضاف من القطاع</span>`;
-  const canDel = editable && o.Origin !== 'PLANNING';
-  return `<div class="item ${need ? 'need-fill' : ''}">
-    <div class="it-head"><div><h4>${esc(o.Title)} ${origin} ${need ? '<span class="badge w">بحاجة لتعبئة المستهدف</span>' : '<span class="badge g">مكتمل</span>'}</h4>
-      <div class="meta"><span><b>خط الأساس:</b> ${esc(o.Baseline || '—')}</span><span><b>المستهدف السنوي:</b> ${esc(o.AnnualTarget || '—')}</span><span><b>الوحدة:</b> ${esc(o.MeasurementUnit || '—')}</span></div></div>
+  const revise = returned && o.NeedsRevision ? '<span class="badge r">مطلوب تعديله</span>' : (returned ? '<span class="badge n">مقفول</span>' : '');
+  const canDel = editable && o.Origin !== 'PLANNING' && !returned;
+  const pol = o.Polarity === 'DESC' ? 'تنازلي' : 'تصاعدي';
+  const q = [o.Q1Target, o.Q2Target, o.Q3Target, o.Q4Target];
+  return `<div class="item ${(need && !returned) || (returned && o.NeedsRevision) ? 'need-fill' : ''}">
+    <div class="it-head"><div><h4>${esc(o.Title)} ${origin} ${revise} ${need ? '<span class="badge w">بحاجة تعبئة</span>' : '<span class="badge g">مكتمل</span>'}</h4>
+      <div class="meta">
+        <span><b>الأساس:</b> ${esc(o.Baseline || '—')}</span>
+        <span><b>المستهدف:</b> ${esc(o.AnnualTarget || '—')}</span>
+        <span><b>المحقق:</b> ${esc(o.Achieved || '—')}</span>
+        <span><b>الوحدة:</b> ${esc(o.Unit || o.MeasurementUnit || '—')}</span>
+        <span><b>القطبية:</b> ${pol}${o.Cumulative ? ' · تراكمي' : ''}</span>
+      </div>
+      ${q.some(Boolean) ? `<div class="meta"><span><b>الأرباع:</b> ${q.map((x, i) => `ر${i + 1}: ${esc(x || '—')}`).join(' · ')}</span></div>` : ''}
+      ${o.OwnerName || o.GeneralAdminName || o.AdminName ? `<div class="meta"><span><b>المالك:</b> ${esc([o.GeneralAdminName, o.AdminName].filter(Boolean).join(' › ') || '—')}</span></div>` : ''}
+    </div>
     <div class="btn-row">
       <button class="btn sm ghost" data-act="timeline" data-type="AnnualObjective" data-id="${o.Id}">⏱</button>
-      ${editable ? `<button class="btn sm primary" data-act="fill-obj" data-id="${o.Id}">${need ? '✎ تعبئة المستهدف' : 'تعديل'}</button>` : ''}
+      ${editable ? `<button class="btn sm primary" data-act="fill-obj" data-id="${o.Id}">${need ? '✎ تعبئة' : 'تعديل'}</button>` : ''}
       ${canDel ? `<button class="btn sm danger" data-act="del" data-kind="objectives" data-id="${o.Id}">حذف</button>` : ''}
     </div></div>
     ${cs.length ? `<div class="thread">${cs.map((c) => commentThread(c, true)).join('')}</div>` : ''}
@@ -675,7 +688,8 @@ function workflowButtons(p) {
   if (['DRAFT', 'RETURNED'].includes(p.Status) && can('plan.submit') && S.user.sectorId === p.SectorId)
     b.push(`<button class="btn primary" data-act="submit-plan" data-id="${p.Id}">📤 اعتماد وإرسال للمراجعة</button>`);
   if (p.Status === 'SUBMITTED' && can('review.resolve')) b.push(`<button class="btn" data-act="start-review" data-id="${p.Id}">بدء المراجعة</button>`);
-  if (['SUBMITTED', 'UNDER_REVIEW'].includes(p.Status) && can('review.return')) b.push(`<button class="btn danger" data-act="return-plan" data-id="${p.Id}">↩︎ إعادة للتعديل</button>`);
+  if (['SUBMITTED', 'UNDER_REVIEW'].includes(p.Status) && can('review.return')) b.push(`<button class="btn danger" data-act="return-plan" data-id="${p.Id}">↩︎ إعادة مؤشرات محددة</button>`);
+  if (['DRAFT', 'RETURNED', 'SUBMITTED'].includes(p.Status) && can('plan.view.all') && can('review.return')) b.push(`<button class="btn" data-act="recall-plan" data-id="${p.Id}">⤵︎ سحب من القطاع</button>`);
   if (['SUBMITTED', 'UNDER_REVIEW'].includes(p.Status) && can('plan.approve')) b.push(`<button class="btn primary" data-act="approve-plan" data-id="${p.Id}">✔ اعتماد الخطة</button>`);
   if (p.Status === 'APPROVED' && can('plan.approve')) b.push(`<button class="btn ghost" data-act="reopen-plan" data-id="${p.Id}">إعادة فتح</button>`);
   if (['SUBMITTED', 'UNDER_REVIEW', 'RETURNED'].includes(p.Status) && can('review.comment')) b.push(`<a class="btn purple" href="#/review/${p.Id}">🔎 غرفة المراجعة</a>`);
@@ -743,8 +757,7 @@ async function viewReviewPlan(planId) {
       <div class="page-head"><div><h1>مراجعة: ${esc(d.plan.SectorName)}</h1>
         <div class="desc">${badge(PLAN_STATUS, d.plan.Status)} · جولة ${d.plan.CurrentRound}</div></div>
         <div class="btn-row">${workflowButtons(d.plan)}</div></div>
-      <div class="card mb"><div class="card-h"><h3>الأهداف السنوية</h3></div>${section('objectives', d.objectives)}</div>
-      <div class="card mb"><div class="card-h"><h3>المبادرات</h3></div>${section('initiatives', d.initiatives)}</div>
+      <div class="card mb"><div class="card-h"><h3>المؤشرات</h3></div>${section('objectives', d.objectives)}</div>
       <div class="card"><div class="card-h"><h3>التحديات</h3></div>${section('challenges', d.challenges)}</div>`);
   } catch (e) { setView(errorBox(e)); }
 }
@@ -789,23 +802,20 @@ async function viewAlignment() {
     setView(`${cycleBar(S.cycles.find((c) => c.Id === S.cycleId))}
       <div class="grid cols-3 mb">
         ${stat('نسبة المواءمة', a.alignmentPercentage + '<small>%</small>', '🎯')}
-        ${stat('أهداف بلا مبادرات', a.objectivesWithoutInitiatives.length, '🕳️', a.objectivesWithoutInitiatives.length ? 'warn' : 'ok')}
-        ${stat('مبادرات غير مرتبطة', a.unalignedInitiatives, '🔌', a.unalignedInitiatives ? 'warn' : 'ok')}
+        ${stat('أهداف بلا مؤشرات', a.objectivesWithoutInitiatives.length, '🕳️', a.objectivesWithoutInitiatives.length ? 'warn' : 'ok')}
+        ${stat('مؤشرات غير مرتبطة', a.unalignedInitiatives, '🔌', a.unalignedInitiatives ? 'warn' : 'ok')}
       </div>
-      ${manage ? `<div class="card mb"><div class="card-h"><h3>إدارة الاستراتيجية</h3>
-        <button class="btn sm primary" data-act="add-pillar">＋ محور استراتيجي</button></div>
-        <div class="soft mb" style="font-size:12.5px">أضِف المحاور والأهداف الاستراتيجية والمؤشرات؛ تُستخدم في ربط خطط القطاعات.</div>
-        ${tree.map((p) => `<div class="item"><div class="row-between"><div><b>${esc(p.NameAr)}</b> <span class="badge n">محور</span></div>
-          <button class="btn sm" data-act="add-sobjective" data-pillar="${p.Id}">＋ هدف استراتيجي</button></div>
-          ${(p.objectives || []).map((o) => `<div class="row-between" style="padding:6px 10px;border-top:1px solid var(--surface-2)">
-            <div>◦ ${esc(o.NameAr)} <span class="soft" style="font-size:11px">(${(o.kpis || []).length} مؤشر)</span></div>
+      ${manage ? `<div class="card mb"><div class="card-h"><h3>إدارة الهيكل الاستراتيجي</h3><button class="btn sm primary" data-act="add-pillar">＋ ركيزة</button></div>
+        <div class="soft mb" style="font-size:12.5px">ركائز ← أهداف ← مؤشرات. تُستخدم في ربط خطط القطاعات.</div>
+        ${tree.map((p) => `<div class="item"><div class="row-between"><div><b>${esc(p.NameAr)}</b> <span class="badge n">ركيزة</span></div>
+          <button class="btn sm" data-act="add-sobjective" data-pillar="${p.Id}">＋ هدف</button></div>
+          ${(p.objectives || []).map((o) => `<div class="row-between" style="padding:6px 10px;border-top:1px solid var(--surface-2)"><div>◦ ${esc(o.NameAr)}</div>
             <button class="btn sm ghost" data-act="add-kpi" data-obj="${o.Id}">＋ مؤشر</button></div>`).join('')}
-        </div>`).join('')}
-      </div>` : ''}
+        </div>`).join('')}</div>` : ''}
       <div class="card"><div class="card-h"><h3>مواءمة الأهداف الاستراتيجية بخطط القطاعات</h3></div>
-        <div class="table-wrap"><table class="tbl"><thead><tr><th>الهدف الاستراتيجي</th><th>أهداف سنوية</th><th>مبادرات</th><th>قطاعات</th><th>الحالة</th></tr></thead><tbody>
-        ${a.objectives.map((o) => `<tr><td><b>${esc(o.NameAr)}</b></td><td class="num">${o.annualObjectives}</td><td class="num">${o.initiatives}</td><td class="num">${o.sectors}</td>
-          <td>${o.initiatives ? '<span class="badge g">مغطّى</span>' : '<span class="badge r">بلا مبادرات</span>'}</td></tr>`).join('')}
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>الهدف الاستراتيجي</th><th>مؤشرات مرتبطة</th><th>قطاعات</th><th>الحالة</th></tr></thead><tbody>
+        ${a.objectives.map((o) => `<tr><td><b>${esc(o.NameAr)}</b></td><td class="num">${o.annualObjectives}</td><td class="num">${o.sectors}</td>
+          <td>${o.initiatives ? '<span class="badge g">مغطّى</span>' : '<span class="badge r">بلا مؤشرات</span>'}</td></tr>`).join('')}
         </tbody></table></div></div>`);
   } catch (e) { setView(errorBox(e)); }
 }
@@ -925,6 +935,69 @@ async function viewReports() {
   } catch (e) { setView(errorBox(e)); }
 }
 
+// ============ SETTINGS (full admin control) ============
+async function viewSettings() {
+  shell('settings', 'الإعدادات');
+  try {
+    const [set, org, roles, strat, sec] = await Promise.all([
+      GET('/api/settings'), GET('/api/org'), GET('/api/admin/roles'), GET('/api/strategy'), GET('/api/sectors'),
+    ]);
+    const s = set.settings; S.settings = s;
+    const tree = strat.tree || [];
+    const sectors = sec.sectors;
+    const generalsBySector = {}; org.generals.forEach((g) => { (generalsBySector[g.SectorId] ||= []).push(g); });
+    const adminsByGeneral = {}; org.admins.forEach((a) => { (adminsByGeneral[a.GeneralAdminId] ||= []).push(a); });
+
+    const chip = (text, act, id) => `<span class="lchip">${esc(text)} <button class="lx" data-act="${act}" data-v="${esc(text)}" data-id="${id || ''}">×</button></span>`;
+
+    setView(`
+      <div class="page-head"><div><h1>الإعدادات</h1><div class="desc">تحكّم كامل في الهيكل الاستراتيجي والقطاعات والقوائم المرجعية والصلاحيات ومراحل العمل</div></div></div>
+
+      <div class="grid cols-2 mb">
+        <div class="card"><div class="card-h"><h3>الهيكل الاستراتيجي</h3><button class="btn sm primary" data-act="add-pillar">＋ ركيزة</button></div>
+          <div class="soft mb" style="font-size:12px">ركائز ← أهداف ← مؤشرات. يمكن أن تكون الركيزة بلا أهداف.</div>
+          ${tree.length ? tree.map((p) => `<div class="item"><div class="row-between"><div><b>${esc(p.NameAr)}</b> <span class="badge n">ركيزة</span></div>
+            <div class="btn-row"><button class="btn sm" data-act="add-sobjective" data-pillar="${p.Id}">＋ هدف</button><button class="btn sm danger" data-act="del-pillar" data-id="${p.Id}">حذف</button></div></div>
+            ${(p.objectives || []).map((o) => `<div class="row-between" style="padding:6px 10px;border-top:1px solid var(--surface-2)">
+              <div>◦ ${esc(o.NameAr)} <span class="soft" style="font-size:11px">(${(o.kpis || []).length} مؤشر)</span></div>
+              <div class="btn-row"><button class="btn sm ghost" data-act="add-kpi" data-obj="${o.Id}">＋ مؤشر</button><button class="btn sm danger" data-act="del-sobjective" data-id="${o.Id}">×</button></div></div>`).join('')}
+          </div>`).join('') : emptyBox('لا ركائز بعد')}
+        </div>
+
+        <div class="card"><div class="card-h"><h3>القطاعات والهيكل التنظيمي</h3><button class="btn sm primary" data-act="add-sector">＋ قطاع</button></div>
+          ${sectors.map((sec) => `<div class="item"><div class="row-between"><div><b>${esc(sec.NameAr)}</b> <span class="soft" style="font-size:11px">${esc(sec.Code)}</span></div>
+            <div class="btn-row"><button class="btn sm" data-act="add-general" data-sector="${sec.Id}">＋ إدارة عامة</button><button class="btn sm danger" data-act="del-sector" data-id="${sec.Id}">حذف</button></div></div>
+            ${(generalsBySector[sec.Id] || []).map((g) => `<div style="padding:5px 10px;border-top:1px solid var(--surface-2)">
+              <div class="row-between"><div>▸ ${esc(g.NameAr)}</div><div class="btn-row"><button class="btn sm ghost" data-act="add-admin" data-general="${g.Id}">＋ إدارة</button><button class="btn sm danger" data-act="del-general" data-id="${g.Id}">×</button></div></div>
+              <div style="padding-right:18px">${(adminsByGeneral[g.Id] || []).map((a) => `<span class="lchip">${esc(a.NameAr)} <button class="lx" data-act="del-admin" data-id="${a.Id}">×</button></span>`).join('') || '<span class="soft" style="font-size:11px">لا إدارات</span>'}</div>
+            </div>`).join('') || '<div class="soft" style="font-size:12px;padding:6px 10px">لا إدارات عامة</div>'}
+          </div>`).join('')}
+        </div>
+      </div>
+
+      <div class="grid cols-2 mb">
+        <div class="card"><div class="card-h"><h3>القوائم المرجعية</h3></div>
+          <div class="field"><label>وحدات القياس</label><div class="lchips">${(s.units || []).map((u) => chip(u, 'del-unit')).join('')}<button class="btn sm" data-act="add-unit">＋ وحدة</button></div></div>
+          <div class="field"><label>قطبية المؤشر</label><div class="lchips">${(s.polarities || []).map((p) => `<span class="lchip">${esc(p.label)} <span class="soft">(${p.code})</span></span>`).join('')}</div></div>
+          <div class="field"><label>خطوات القطاع المقترحة</label><div class="lchips">${(s.steps || []).map((st) => chip(st, 'del-step')).join('')}<button class="btn sm" data-act="add-step">＋ خطوة</button></div></div>
+        </div>
+        <div class="card"><div class="card-h"><h3>إعدادات دورة التخطيط</h3></div>
+          <div class="field"><label>عدد جولات المراجعة المسموحة</label>
+            <div class="flex"><input id="maxrounds" type="number" min="1" value="${s.maxReviewRounds}" style="max-width:120px"/><button class="btn primary sm" data-act="save-rounds">حفظ</button></div>
+            <div class="soft" style="font-size:12px;margin-top:6px">إذا تجاوز القطاع هذا العدد، يتطلب الإرسال قرارًا من الإدارة.</div></div>
+        </div>
+      </div>
+
+      <div class="card"><div class="card-h"><h3>الأدوار والصلاحيات</h3><span class="soft" style="font-size:12px">فعّل/عطّل أي صلاحية لأي دور</span></div>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>الصلاحية</th>${roles.roles.map((r) => `<th class="center">${esc(r.NameAr)}</th>`).join('')}</tr></thead><tbody>
+        ${roles.permissions.map((perm) => `<tr><td><b>${esc(perm.NameAr)}</b><div class="soft" style="font-size:10.5px">${esc(perm.Code)}</div></td>
+          ${roles.roles.map((r) => { const on = r.permissions.includes(perm.Code); return `<td class="center"><button class="toggle ${on ? 'on' : ''}" data-act="toggle-perm" data-role="${r.Id}" data-code="${esc(perm.Code)}" data-on="${on ? 1 : 0}">${on ? '✓' : ''}</button></td>`; }).join('')}
+        </tr>`).join('')}
+        </tbody></table></div>
+      </div>`);
+  } catch (e) { setView(errorBox(e)); }
+}
+
 // ============ ADMIN ============
 async function viewAdmin() {
   shell('admin', 'الإدارة');
@@ -999,36 +1072,10 @@ function kpiOptions() { return S.strategy.kpis.map((k) => ({ v: k.Id, t: k.NameA
 function userOptions() { return S.users.map((u) => ({ v: u.Id, t: u.NameAr })); }
 function sectorOptions() { return S.sectors.map((s) => ({ v: s.Id, t: s.NameAr })); }
 
+const unitOptions = () => (S.settings.units || ['%']).map((u) => ({ v: u, t: u }));
+const polarityOptions = () => (S.settings.polarities || []).map((p) => ({ v: p.code, t: p.label }));
+
 const ENTITY_FIELDS = {
-  objectives: () => [
-    { name: 'Title', label: 'العنوان', req: true, full: true },
-    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
-    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
-    { name: 'StrategicKpiId', label: 'مؤشر استراتيجي', type: 'select', options: kpiOptions() },
-    { name: 'OwnerUserId', label: 'المالك', type: 'select', options: userOptions() },
-    { name: 'Baseline', label: 'خط الأساس' },
-    { name: 'AnnualTarget', label: 'المستهدف السنوي' },
-    { name: 'MeasurementUnit', label: 'وحدة القياس' },
-    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
-    { name: 'BusinessRationale', label: 'المبرر', type: 'textarea', full: true },
-    { name: 'ExpectedImpact', label: 'الأثر المتوقع', type: 'textarea', full: true },
-  ],
-  initiatives: () => [
-    { name: 'Name', label: 'اسم المبادرة', req: true, full: true },
-    { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
-    { name: 'AnnualObjectiveId', label: 'الهدف السنوي المرتبط', type: 'select', options: (window.__objOptions || []) },
-    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
-    { name: 'OwnerUserId', label: 'المالك', type: 'select', options: userOptions() },
-    { name: 'Priority', label: 'الأولوية', type: 'select', options: Object.keys(PRIORITY).map((k) => ({ v: k, t: PRIORITY[k][0] })) },
-    { name: 'StartDate', label: 'البداية', type: 'date' },
-    { name: 'EndDate', label: 'النهاية', type: 'date' },
-    { name: 'Kpi', label: 'المؤشر' },
-    { name: 'Target', label: 'المستهدف' },
-    { name: 'BudgetEstimate', label: 'الميزانية التقديرية', type: 'number' },
-    { name: 'ExpectedOutcome', label: 'المخرج المتوقع', type: 'textarea', full: true },
-    { name: 'Risk', label: 'المخاطر', type: 'textarea', full: true },
-    { name: 'SupportRequired', label: 'الدعم المطلوب', type: 'textarea', full: true },
-  ],
   challenges: () => [
     { name: 'Title', label: 'عنوان التحدي', req: true, full: true },
     { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
@@ -1042,9 +1089,6 @@ const ENTITY_FIELDS = {
 };
 
 async function addEntity(kind, planId, onDone) {
-  if (kind === 'initiatives') {
-    try { const d = await GET(`/api/plans/${planId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch { window.__objOptions = []; }
-  }
   const fields = ENTITY_FIELDS[kind]();
   openForm('إضافة عنصر', fields, {}, async (data) => {
     await POST(`/api/${kind}`, { ...data, SectorPlanId: planId });
@@ -1053,7 +1097,6 @@ async function addEntity(kind, planId, onDone) {
 }
 async function editEntity(kind, id, onDone) {
   const it = await GET(`/api/${kind}/${id}`);
-  if (kind === 'initiatives') { try { const d = await GET(`/api/plans/${it.SectorPlanId}`); window.__objOptions = d.objectives.map((o) => ({ v: o.Id, t: o.Title })); } catch {} }
   const fields = ENTITY_FIELDS[kind]();
   openForm('تعديل عنصر', fields, it, async (data) => {
     await PUT(`/api/${kind}/${id}`, { ...data, RowVersion: it.RowVersion });
@@ -1061,41 +1104,67 @@ async function editEntity(kind, id, onDone) {
   });
 }
 
-// Focused "fill" form the sector uses on an assigned indicator (targets only,
-// plus title/desc when it's their own added indicator).
-async function fillObjective(id) {
-  const o = await GET(`/api/objectives/${id}`);
-  const own = o.Origin !== 'PLANNING';
-  const fields = [
-    ...(own ? [{ name: 'Title', label: 'اسم المؤشر', req: true, full: true }] : []),
-    { name: 'Baseline', label: 'خط الأساس (Baseline)', req: true },
-    { name: 'AnnualTarget', label: 'المستهدف السنوي', req: true },
-    { name: 'MeasurementUnit', label: 'وحدة القياس' },
-    { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
-    ...(own ? [{ name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() }] : []),
-    { name: 'Reason', label: 'سبب التعديل (اختياري)', full: true },
-  ];
-  openForm(own ? 'تعديل المؤشر' : 'تعبئة المؤشر المُسند', fields, o, async (data) => {
-    await PUT(`/api/objectives/${id}`, { ...data, RowVersion: o.RowVersion });
-    toast('تم حفظ المؤشر'); refreshPlan(o.SectorPlanId);
-  });
-}
+// ---- The unified indicator (KPI) form: all fields, owner from org tree ----
+async function openIndicatorForm(planId, existing, opts) {
+  opts = opts || {};
+  let sectorId = existing ? existing.SectorId : null;
+  if (!sectorId) { try { const d = await GET(`/api/plans/${planId}`); sectorId = d.plan.SectorId; } catch {} }
+  const org = await loadOrg(sectorId);
+  const genOpts = org.generals.map((g) => ({ v: g.Id, t: g.NameAr }));
+  const admOpts = org.admins.filter((a) => org.generals.some((g) => g.Id === a.GeneralAdminId))
+    .map((a) => { const g = org.generals.find((x) => x.Id === a.GeneralAdminId); return { v: a.Id, t: (g ? g.NameAr + ' › ' : '') + a.NameAr }; });
+  const secName = (S.sectors.find((s) => s.Id === sectorId) || {}).NameAr || '';
 
-// Planning adds an assigned indicator (no targets — the sector fills them).
-async function addIndicator(planId, onDone) {
   const fields = [
     { name: 'Title', label: 'اسم المؤشر', req: true, full: true },
     { name: 'Description', label: 'وصف مختصر', type: 'textarea', full: true },
-    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي', type: 'select', options: strategyObjectiveOptions() },
-    { name: 'StrategicKpiId', label: 'مؤشر استراتيجي', type: 'select', options: kpiOptions() },
-    { name: 'MeasurementUnit', label: 'وحدة القياس' },
+    { name: 'StrategicObjectiveId', label: 'الهدف الاستراتيجي المرتبط', type: 'select', options: strategyObjectiveOptions() },
+    { name: 'Unit', label: 'وحدة القياس', type: 'select', options: unitOptions() },
+    { name: 'Polarity', label: 'قطبية المؤشر', type: 'select', options: polarityOptions() },
+    { name: 'Cumulative', label: 'مؤشر تراكمي؟', type: 'select', options: [{ v: 1, t: 'نعم' }, { v: 0, t: 'لا' }] },
+    { name: 'Baseline', label: 'خط الأساس' },
+    { name: 'AnnualTarget', label: 'المستهدف السنوي' },
+    { name: 'Achieved', label: 'المحقق' },
+    { name: 'Q1Target', label: 'مستهدف الربع الأول' },
+    { name: 'Q2Target', label: 'مستهدف الربع الثاني' },
+    { name: 'Q3Target', label: 'مستهدف الربع الثالث' },
+    { name: 'Q4Target', label: 'مستهدف الربع الرابع' },
+    { name: 'Formula', label: 'معادلة القياس', type: 'textarea', full: true },
+    { name: 'TargetRationale', label: 'مسببات وضع المستهدف', type: 'textarea', full: true },
+    { name: 'GeneralAdminId', label: 'مالك المؤشر — الإدارة العامة', type: 'select', options: genOpts },
+    { name: 'AdminId', label: 'مالك المؤشر — الإدارة', type: 'select', options: admOpts },
     { name: 'DueDate', label: 'تاريخ الاستحقاق', type: 'date' },
+    { name: 'Reason', label: 'سبب التعديل (اختياري)', full: true },
   ];
-  openForm('إسناد مؤشر للقطاع', fields, { MeasurementUnit: '%' }, async (data) => {
-    await POST('/api/objectives', { ...data, SectorPlanId: planId, Origin: 'PLANNING' });
-    toast('تم إسناد المؤشر للقطاع'); (onDone || (() => viewSectorPlan(planId)))();
+  const defaults = existing || { Unit: (S.settings.units || ['%'])[0], Polarity: 'ASC', Cumulative: 0 };
+  openForm(`${existing ? 'تعديل مؤشر' : 'مؤشر جديد'} — القطاع المالك: ${secName}`, fields, defaults, async (data) => {
+    if (existing) await PUT(`/api/objectives/${existing.Id}`, { ...data, RowVersion: existing.RowVersion });
+    else await POST('/api/objectives', { ...data, SectorPlanId: planId, Origin: opts.origin || undefined });
+    toast('تم حفظ المؤشر'); (opts.onSaved || (() => refreshPlan(planId)))();
   });
 }
+// Partial return: planning picks exactly which indicators to send back.
+async function returnPlanPartial(planId) {
+  const d = await GET(`/api/plans/${planId}`);
+  const { comments } = await GET(`/api/comments?planId=${planId}`);
+  const flagged = new Set(comments.filter((c) => c.EntityType === 'AnnualObjective' && ['OPEN', 'RESPONDED', 'DISPUTED'].includes(c.Status)).map((c) => c.EntityId));
+  const rows = d.objectives.map((o) => `<label class="pick-row"><input type="checkbox" class="ret-obj" value="${o.Id}" ${flagged.has(o.Id) ? 'checked' : ''}/> <span><b>${esc(o.Title)}</b>${flagged.has(o.Id) ? ' <span class="badge w">عليها ملاحظة</span>' : ''}</span></label>`).join('');
+  const m = modal('إعادة مؤشرات محددة للتعديل', `
+    <p class="soft" style="margin-top:0">اختر المؤشرات التي تريد إعادتها للقطاع فقط — الباقي يبقى مقفولًا.</p>
+    <div style="max-height:280px;overflow:auto">${rows || emptyBox('لا مؤشرات')}</div>
+    <div class="field mt"><label>سبب الإعادة / ملاحظات عامة</label><textarea id="ret-reason"></textarea></div>`,
+    `<button class="btn primary" data-ok>إعادة المحدد</button><button class="btn ghost" data-close>إلغاء</button>`, true);
+  m.querySelector('[data-ok]').addEventListener('click', async () => {
+    const ids = [...m.querySelectorAll('.ret-obj:checked')].map((x) => Number(x.value));
+    const reason = m.querySelector('#ret-reason').value;
+    try { await POST(`/api/plans/${planId}/return`, { objectiveIds: ids, reason }); m.remove(); toast(`أُعيد ${ids.length} مؤشر للقطاع`); route(); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+
+async function fillObjective(id, onSaved) { const o = await GET(`/api/objectives/${id}`); return openIndicatorForm(o.SectorPlanId, o, { onSaved }); }
+async function editObjective(id, onSaved) { const o = await GET(`/api/objectives/${id}`); return openIndicatorForm(o.SectorPlanId, o, { onSaved }); }
+async function addIndicator(planId, onSaved) { return openIndicatorForm(planId, null, { origin: 'PLANNING', onSaved: onSaved || (() => viewSectorPlan(planId)) }); }
 
 // ============ global action delegation ============
 document.addEventListener('click', async (e) => {
@@ -1132,13 +1201,13 @@ const ACTIONS = {
     { name: 'FinalApprovalDate', label: 'الاعتماد النهائي', type: 'date' },
   ], {}, async (data) => { await POST('/api/cycles', data); toast('أُنشئت الدورة'); await loadReference(); viewPlanList(); }),
 
-  add: (el) => addEntity(el.dataset.kind, Number(el.dataset.plan)),
-  edit: (el) => editEntity(el.dataset.kind, Number(el.dataset.id)),
+  add: (el) => (el.dataset.kind === 'objectives' ? openIndicatorForm(Number(el.dataset.plan), null, {}) : addEntity(el.dataset.kind, Number(el.dataset.plan))),
+  edit: (el) => (el.dataset.kind === 'objectives' ? editObjective(Number(el.dataset.id)) : editEntity(el.dataset.kind, Number(el.dataset.id))),
   'fill-obj': (el) => fillObjective(Number(el.dataset.id)),
   'add-indicator': (el) => addIndicator(Number(el.dataset.plan)),
   'prep-select': (el) => { __prepSel = Number(el.dataset.sector); viewPrepare(); },
   'prep-add': (el) => addIndicator(Number(el.dataset.plan), viewPrepare),
-  'prep-edit': (el) => editEntity('objectives', Number(el.dataset.id), viewPrepare),
+  'prep-edit': (el) => editObjective(Number(el.dataset.id), viewPrepare),
   'prep-del': async (el) => { if (!(await confirmModal('حذف هذا المؤشر المُسند؟'))) return; await DEL(`/api/objectives/${el.dataset.id}`); toast('تم الحذف'); viewPrepare(); },
   'prep-share': async (el) => { if (!(await confirmModal('مشاركة الخطة مع القطاع لاستكمالها؟'))) return; await POST(`/api/plans/${el.dataset.plan}/share`); toast('تمت المشاركة مع القطاع'); viewPrepare(); },
   del: async (el) => { if (!(await confirmModal('تأكيد حذف هذا العنصر؟'))) return; const it = await GET(`/api/${el.dataset.kind}/${el.dataset.id}`); await DEL(`/api/${el.dataset.kind}/${el.dataset.id}`); toast('تم الحذف'); refreshPlan(it.SectorPlanId); },
@@ -1147,7 +1216,8 @@ const ACTIONS = {
   'raise-plan': async (el) => { if (!(await confirmModal('رفع الخطة لمسؤول القطاع لاعتمادها وإرسالها؟'))) return; await POST(`/api/plans/${el.dataset.id}/raise`); toast('تم رفع الخطة للمسؤول'); refreshPlan(Number(el.dataset.id)); },
   'share-plan': async (el) => { if (!(await confirmModal('مشاركة الخطة مع القطاع لاستكمالها؟'))) return; await POST(`/api/plans/${el.dataset.id}/share`); toast('تمت المشاركة مع القطاع'); viewSectorPlan(Number(el.dataset.id)); },
   'start-review': async (el) => { await POST(`/api/plans/${el.dataset.id}/start-review`); toast('بدأت المراجعة'); route(); },
-  'return-plan': async (el) => { const reason = await promptModal('إعادة الخطة للتعديل', 'سبب الإعادة والملاحظات للقطاع'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/return`, { reason }); toast('أُعيدت الخطة للقطاع'); route(); },
+  'return-plan': (el) => returnPlanPartial(Number(el.dataset.id)),
+  'recall-plan': async (el) => { const reason = await promptModal('سحب الخطة من القطاع', 'سبب السحب (اختياري)'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/recall`, { reason }); toast('تم سحب الخطة للمراجعة'); route(); },
   'approve-plan': async (el) => { if (!(await confirmModal('اعتماد خطة القطاع نهائيًا؟'))) return; await POST(`/api/plans/${el.dataset.id}/approve`); toast('تم اعتماد الخطة ✔'); route(); },
   'reopen-plan': async (el) => { const reason = await promptModal('إعادة فتح الخطة', 'سبب إعادة الفتح'); if (reason == null) return; await POST(`/api/plans/${el.dataset.id}/reopen`, { reason }); toast('أُعيد فتح الخطة'); route(); },
 
@@ -1176,21 +1246,41 @@ const ACTIONS = {
     await POST(`/api/decisions/${el.dataset.id}/decide`, { decision: el.dataset.d, comment: data.comment }); toast('صدر القرار التنفيذي'); viewDecisionCase(Number(el.dataset.id));
   }),
 
-  'add-pillar': () => openForm('محور استراتيجي جديد', [
-    { name: 'NameAr', label: 'اسم المحور', req: true, full: true },
+  'add-pillar': () => openForm('ركيزة استراتيجية جديدة', [
+    { name: 'NameAr', label: 'اسم الركيزة', req: true, full: true },
     { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
     { name: 'Code', label: 'الرمز' },
-  ], {}, async (data) => { await POST('/api/strategy/pillars', data); toast('أُضيف المحور'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
+  ], {}, async (data) => { await POST('/api/strategy/pillars', data); toast('أُضيفت الركيزة'); await refreshStrategyView(); }),
   'add-sobjective': (el) => openForm('هدف استراتيجي جديد', [
     { name: 'NameAr', label: 'اسم الهدف الاستراتيجي', req: true, full: true },
     { name: 'Description', label: 'الوصف', type: 'textarea', full: true },
     { name: 'Code', label: 'الرمز' },
-  ], {}, async (data) => { await POST('/api/strategy/objectives', { ...data, PillarId: Number(el.dataset.pillar) }); toast('أُضيف الهدف الاستراتيجي'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
+  ], {}, async (data) => { await POST('/api/strategy/objectives', { ...data, PillarId: Number(el.dataset.pillar) }); toast('أُضيف الهدف الاستراتيجي'); await refreshStrategyView(); }),
   'add-kpi': (el) => openForm('مؤشر استراتيجي جديد', [
     { name: 'NameAr', label: 'اسم المؤشر', req: true, full: true },
     { name: 'MeasurementUnit', label: 'وحدة القياس' },
     { name: 'Code', label: 'الرمز' },
-  ], { MeasurementUnit: '%' }, async (data) => { await POST('/api/strategy/kpis', { ...data, StrategicObjectiveId: Number(el.dataset.obj) }); toast('أُضيف المؤشر'); S.strategy = await GET('/api/strategy'); viewAlignment(); }),
+  ], { MeasurementUnit: '%' }, async (data) => { await POST('/api/strategy/kpis', { ...data, StrategicObjectiveId: Number(el.dataset.obj) }); toast('أُضيف المؤشر'); await refreshStrategyView(); }),
+  'del-pillar': async (el) => { if (!(await confirmModal('حذف الركيزة وكل أهدافها؟'))) return; await DEL(`/api/strategy/pillars/${el.dataset.id}`); toast('تم الحذف'); await refreshStrategyView(); },
+  'del-sobjective': async (el) => { if (!(await confirmModal('حذف الهدف الاستراتيجي؟'))) return; await DEL(`/api/strategy/objectives/${el.dataset.id}`); toast('تم الحذف'); await refreshStrategyView(); },
+
+  // ---- sectors & org ----
+  'add-sector': () => openForm('قطاع جديد', [
+    { name: 'Code', label: 'الرمز', req: true }, { name: 'NameAr', label: 'اسم القطاع', req: true, full: true },
+  ], {}, async (data) => { await POST('/api/sectors', data); toast('أُضيف القطاع'); await loadReference(); viewSettings(); }),
+  'del-sector': async (el) => { if (!(await confirmModal('حذف هذا القطاع؟'))) return; await DEL(`/api/sectors/${el.dataset.id}`); toast('تم الحذف'); await loadReference(); viewSettings(); },
+  'add-general': (el) => openForm('إدارة عامة جديدة', [{ name: 'NameAr', label: 'اسم الإدارة العامة', req: true, full: true }], {}, async (data) => { await POST('/api/org/general', { ...data, SectorId: Number(el.dataset.sector) }); toast('أُضيفت'); viewSettings(); }),
+  'del-general': async (el) => { if (!(await confirmModal('حذف الإدارة العامة وإداراتها؟'))) return; await DEL(`/api/org/general/${el.dataset.id}`); toast('تم الحذف'); viewSettings(); },
+  'add-admin': (el) => openForm('إدارة جديدة', [{ name: 'NameAr', label: 'اسم الإدارة', req: true, full: true }], {}, async (data) => { await POST('/api/org/admin', { ...data, GeneralAdminId: Number(el.dataset.general) }); toast('أُضيفت'); viewSettings(); }),
+  'del-admin': async (el) => { await DEL(`/api/org/admin/${el.dataset.id}`); toast('تم الحذف'); viewSettings(); },
+
+  // ---- reference lists & rounds ----
+  'add-unit': () => openForm('وحدة قياس جديدة', [{ name: 'v', label: 'الوحدة', req: true }], {}, async (data) => { const units = [...(S.settings.units || []), data.v]; await PUT('/api/settings', { units }); toast('أُضيفت'); viewSettings(); }),
+  'del-unit': async (el) => { const units = (S.settings.units || []).filter((u) => u !== el.dataset.v); await PUT('/api/settings', { units }); toast('حُذفت'); viewSettings(); },
+  'add-step': () => openForm('خطوة جديدة', [{ name: 'v', label: 'اسم الخطوة', req: true, full: true }], {}, async (data) => { const steps = [...(S.settings.steps || []), data.v]; await PUT('/api/settings', { steps }); toast('أُضيفت'); viewSettings(); }),
+  'del-step': async (el) => { const steps = (S.settings.steps || []).filter((u) => u !== el.dataset.v); await PUT('/api/settings', { steps }); toast('حُذفت'); viewSettings(); },
+  'save-rounds': async () => { const v = Number($('#maxrounds').value); await PUT('/api/settings', { maxReviewRounds: v }); toast('تم الحفظ'); await loadReference(); },
+  'toggle-perm': async (el) => { const on = el.dataset.on === '1'; await POST(`/api/admin/roles/${el.dataset.role}/perm`, { code: el.dataset.code, enabled: !on }); el.dataset.on = on ? '0' : '1'; el.classList.toggle('on', !on); el.textContent = on ? '' : '✓'; },
 
   'add-dep': () => openForm('اعتمادية جديدة', [
     { name: 'RequestingSectorId', label: 'القطاع الطالب', type: 'select', options: sectorOptions(), req: true },

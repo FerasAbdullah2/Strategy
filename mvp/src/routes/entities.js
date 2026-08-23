@@ -16,9 +16,10 @@ const ENTITIES = {
   objectives: {
     table: 'AnnualObjectives', type: 'AnnualObjective', labelCol: 'Title', scope: 'plan',
     fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId',
-      'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale',
-      'ExpectedImpact', 'Status', 'Origin'],
-    versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'],
+      'Baseline', 'AnnualTarget', 'Achieved', 'MeasurementUnit', 'Unit', 'Polarity', 'Cumulative',
+      'Formula', 'TargetRationale', 'Q1Target', 'Q2Target', 'Q3Target', 'Q4Target',
+      'GeneralAdminId', 'AdminId', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status', 'Origin'],
+    versioned: ['Title', 'AnnualTarget', 'Achieved', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId', 'Unit', 'Polarity', 'Cumulative'],
   },
   initiatives: {
     table: 'Initiatives', type: 'Initiative', labelCol: 'Name', scope: 'plan',
@@ -65,16 +66,20 @@ function assertPlanEditable(planId, user) {
 
 const canPrepare = (user) => user.permissions.includes('strategy.manage');
 
-// Access rule for an indicator (AnnualObjective): the sector edits its own
-// plan (plan.edit), while planning prepares/assigns indicators (strategy.manage).
-function assertObjectiveAccess(plan, user, mode, existingOrigin) {
+// Access rule for an indicator (AnnualObjective). `before` is the existing row
+// for update/delete (null for create). Enforces partial-return locking.
+function assertObjectiveAccess(plan, user, mode, before) {
   if (!['DRAFT', 'RETURNED'].includes(plan.Status)) {
     throw new HttpError(409, 'لا يمكن التعديل بعد إرسال الخطة (يجب إعادتها أولًا)');
   }
   const owns = user.permissions.includes('plan.edit') && plan.SectorId === user.sectorId;
   const prep = canPrepare(user);
   if (!owns && !prep) throw new HttpError(403, 'لا تملك صلاحية التعديل على هذه الخطة');
-  if (mode === 'delete' && existingOrigin === 'PLANNING' && !prep) {
+  if (owns && !prep && plan.Status === 'RETURNED') {
+    if (mode === 'create') throw new HttpError(409, 'أثناء المعالجة عدّل المؤشرات المطلوبة فقط — لا يمكن إضافة مؤشرات جديدة الآن');
+    if (before && !before.NeedsRevision) throw new HttpError(403, 'هذا المؤشر ليس ضمن المطلوب تعديله في هذه الجولة');
+  }
+  if (mode === 'delete' && before && before.Origin === 'PLANNING' && !prep) {
     throw new HttpError(403, 'لا يمكن حذف مؤشر مُسند من فريق التخطيط — يمكنك تعبئة مستهدفه فقط.');
   }
   return { owns, prep };
@@ -139,7 +144,7 @@ function updateEntity(name, id, data, user, ip) {
   if (c.scope === 'plan') {
     if (name === 'objectives') {
       const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [before.SectorPlanId]);
-      assertObjectiveAccess(plan, user, 'update', before.Origin);
+      assertObjectiveAccess(plan, user, 'update', before);
     } else {
       assertPlanEditable(before.SectorPlanId, user);
     }
@@ -175,7 +180,7 @@ function softDelete(name, id, user, ip) {
   if (c.scope === 'plan') {
     if (name === 'objectives') {
       const plan = db.one('SELECT * FROM SectorPlans WHERE Id = ?', [before.SectorPlanId]);
-      assertObjectiveAccess(plan, user, 'delete', before.Origin);
+      assertObjectiveAccess(plan, user, 'delete', before);
     } else {
       assertPlanEditable(before.SectorPlanId, user);
     }

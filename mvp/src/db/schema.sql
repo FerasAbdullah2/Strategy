@@ -66,6 +66,26 @@ CREATE TABLE IF NOT EXISTS Departments (
   IsDeleted     INTEGER NOT NULL DEFAULT 0
 );
 
+-- Two-level org under a sector: General Administration -> Administration
+CREATE TABLE IF NOT EXISTS GeneralAdmins (
+  Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  SectorId      INTEGER NOT NULL REFERENCES Sectors(Id),
+  NameAr        TEXT NOT NULL,
+  IsDeleted     INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS Admins (
+  Id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  GeneralAdminId INTEGER NOT NULL REFERENCES GeneralAdmins(Id),
+  NameAr        TEXT NOT NULL,
+  IsDeleted     INTEGER NOT NULL DEFAULT 0
+);
+
+-- Key/value application settings (admin-controlled)
+CREATE TABLE IF NOT EXISTS AppSettings (
+  Key           TEXT PRIMARY KEY,
+  Value         TEXT
+);
+
 CREATE TABLE IF NOT EXISTS Users (
   Id            INTEGER PRIMARY KEY AUTOINCREMENT,
   EmployeeId    TEXT UNIQUE,
@@ -188,6 +208,19 @@ CREATE TABLE IF NOT EXISTS AnnualObjectives (
   DueDate             TEXT,
   BusinessRationale   TEXT,
   ExpectedImpact      TEXT,
+  Achieved            TEXT,
+  Unit                TEXT,
+  Polarity            TEXT DEFAULT 'ASC',   -- ASC | DESC
+  Cumulative          INTEGER NOT NULL DEFAULT 0,
+  Formula             TEXT,
+  TargetRationale     TEXT,
+  Q1Target            TEXT,
+  Q2Target            TEXT,
+  Q3Target            TEXT,
+  Q4Target            TEXT,
+  GeneralAdminId      INTEGER,
+  AdminId             INTEGER,
+  NeedsRevision       INTEGER NOT NULL DEFAULT 0,  -- flagged in a partial return
   Status              TEXT NOT NULL DEFAULT 'DRAFT',
   Origin              TEXT NOT NULL DEFAULT 'SECTOR',  -- PLANNING (assigned) | SECTOR (added)
   IsDeleted           INTEGER NOT NULL DEFAULT 0,

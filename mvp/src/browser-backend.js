@@ -33,9 +33,21 @@
     PLANNING_ADMIN: ['cycle.manage', 'strategy.manage', 'plan.view.all', 'plan.edit', 'review.comment', 'review.resolve', 'review.return', 'plan.approve', 'escalation.manage', 'offsite.manage', 'reports.view'],
     PLANNING_REVIEWER: ['plan.view.all', 'review.comment', 'review.resolve', 'reports.view'],
     SECTOR_OWNER: ['plan.view.own', 'plan.edit', 'plan.submit', 'reports.view'],
-    SECTOR_COORDINATOR: ['plan.view.own', 'plan.edit', 'reports.view'],
+    SECTOR_COORDINATOR: ['plan.view.own', 'plan.edit', 'plan.submit', 'reports.view'],
     EXECUTIVE: ['executive.decide', 'reports.view', 'plan.view.all'],
     VIEWER: ['reports.view', 'plan.view.own'],
+  };
+
+  // ---------- admin-controlled settings ----------
+  const SETTINGS = {
+    maxReviewRounds: 3,
+    units: ['%', 'عدد', 'يوم', 'ريال', 'نقطة', 'ساعة', 'نسبة مئوية'],
+    polarities: [
+      { code: 'ASC', label: 'تصاعدي (كل ما زاد أفضل)' },
+      { code: 'DESC', label: 'تنازلي (كل ما قل أفضل)' },
+    ],
+    // Guided steps shown to the sector (fully editable by the admin).
+    steps: ['تعبئة المؤشرات', 'مراجعة الملاحظات', 'الإرسال للتخطيط'],
   };
 
   // ---------- seed ----------
@@ -56,7 +68,16 @@
       ['TECH', 'قطاع التقنية والذكاء الاصطناعي'], ['CORP', 'قطاع التمكين المؤسسي'],
     ];
     const sectors = {};
-    secDefs.forEach(([code, ar]) => { const id = insert('Sectors', { Code: code, NameAr: ar, NameEn: code, IsDeleted: 0 }); sectors[code] = { id, code, ar }; insert('Departments', { SectorId: id, NameAr: 'إدارة عامة - ' + ar, NameEn: 'General', IsDeleted: 0 }); });
+    secDefs.forEach(([code, ar]) => {
+      const id = insert('Sectors', { Code: code, NameAr: ar, NameEn: code, IsDeleted: 0 });
+      sectors[code] = { id, code, ar };
+      // Two-level org under each sector (managed later from Settings).
+      const g1 = insert('GeneralAdmins', { SectorId: id, NameAr: 'الإدارة العامة الأولى - ' + ar, IsDeleted: 0 });
+      const g2 = insert('GeneralAdmins', { SectorId: id, NameAr: 'الإدارة العامة الثانية - ' + ar, IsDeleted: 0 });
+      insert('Admins', { GeneralAdminId: g1, NameAr: 'إدارة التخطيط', IsDeleted: 0 });
+      insert('Admins', { GeneralAdminId: g1, NameAr: 'إدارة التشغيل', IsDeleted: 0 });
+      insert('Admins', { GeneralAdminId: g2, NameAr: 'إدارة المشاريع', IsDeleted: 0 });
+    });
 
     const users = {};
     function mkUser(username, nameAr, email, sectorId, roles) {
@@ -69,8 +90,8 @@
     mkUser('reviewer', 'خالد المراجع', 'reviewer@cst.gov.sa', sectors.STRAT.id, ['PLANNING_REVIEWER']);
     mkUser('exec', 'أحمد التنفيذي', 'exec@cst.gov.sa', null, ['EXECUTIVE']);
     mkUser('viewer', 'نورة المشاهدة', 'viewer@cst.gov.sa', sectors.STRAT.id, ['VIEWER']);
+    // ONE account per sector: "منسق القطاع" (fills + submits).
     Object.values(sectors).forEach((s) => {
-      mkUser('owner_' + s.code.toLowerCase(), 'مسؤول ' + s.ar, 'owner.' + s.code.toLowerCase() + '@cst.gov.sa', s.id, ['SECTOR_OWNER']);
       mkUser('coord_' + s.code.toLowerCase(), 'منسق ' + s.ar, 'coord.' + s.code.toLowerCase() + '@cst.gov.sa', s.id, ['SECTOR_COORDINATOR']);
     });
 
@@ -111,18 +132,19 @@
     Object.entries(prepared).forEach(([code, list]) => {
       list.forEach(([title, si]) => {
         const s = strat[si % strat.length];
-        insert('AnnualObjectives', { SectorPlanId: plans[code], SectorId: sectors[code].id, Title: title, Description: 'مؤشر مُسند من فريق التخطيط — يرجى تعبئة خط الأساس والمستهدف السنوي.', OwnerUserId: null, StrategicObjectiveId: s.objectiveId, StrategicKpiId: s.kpiId, Baseline: null, AnnualTarget: null, MeasurementUnit: '%', DueDate: '2027-12-31', Status: 'DRAFT', Origin: 'PLANNING', IsDeleted: 0, CreatedBy: admin, CreatedAt: nowIso(), RowVersion: 1 });
+        insert('AnnualObjectives', { SectorPlanId: plans[code], SectorId: sectors[code].id, Title: title, Description: 'مؤشر مُسند من فريق التخطيط — يرجى تعبئة خط الأساس والمستهدف السنوي.', OwnerUserId: null, StrategicObjectiveId: s.objectiveId, StrategicKpiId: s.kpiId, Baseline: null, AnnualTarget: null, Achieved: null, MeasurementUnit: '%', Unit: '%', Polarity: 'ASC', Cumulative: 0, Formula: null, TargetRationale: null, Q1Target: null, Q2Target: null, Q3Target: null, Q4Target: null, GeneralAdminId: null, AdminId: null, DueDate: '2027-12-31', Status: 'DRAFT', Origin: 'PLANNING', IsDeleted: 0, CreatedBy: admin, CreatedAt: nowIso(), RowVersion: 1 });
       });
     });
 
-    // sample STRAT content (an objective the sector already filled + added)
-    const planId = plans.STRAT, sid = sectors.STRAT.id, owner = users.owner_strat, so = strat[0];
-    const objId = insert('AnnualObjectives', { SectorPlanId: planId, SectorId: sid, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%', Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, Baseline: '75%', AnnualTarget: '85%', MeasurementUnit: '%', DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.', ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', Origin: 'SECTOR', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
-    insert('Initiatives', { SectorPlanId: planId, SectorId: sid, AnnualObjectiveId: objId, Name: 'منصة الخدمات الرقمية الموحدة', Description: 'بناء بوابة موحدة لكل الخدمات.', OwnerUserId: owner, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, StartDate: '2027-01-01', EndDate: '2027-10-31', ExpectedOutcome: 'تقليل زمن إنجاز الخدمة 40%', Kpi: 'زمن الإنجاز', Target: '3 أيام', BudgetEstimate: 2500000, Priority: 'HIGH', Dependency: 'قطاع التقنية', Risk: 'تأخر التكامل', SupportRequired: 'فريق تطوير', Status: 'DRAFT', DiscussInOffsite: 0, IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
-    const chId = insert('Challenges', { SectorPlanId: planId, SectorId: sid, Title: 'نقص الكوادر التقنية المتخصصة', Description: 'صعوبة استقطاب مطورين ذوي خبرة.', StrategicObjectiveId: so.objectiveId, Impact: 'تأخر تنفيذ المبادرات.', RootCause: 'منافسة سوق العمل.', ProposedSolution: 'برنامج استقطاب وتأهيل.', SupportRequired: 'دعم التمكين المؤسسي', RequiresExecutiveDecision: 1, DiscussInOffsite: 0, Status: 'OPEN', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    // sample STRAT content: one fully-filled indicator + a challenge (no initiatives)
+    const planId = plans.STRAT, sid = sectors.STRAT.id, coord = users.coord_strat, so = strat[0];
+    const g1 = find('GeneralAdmins', (g) => g.SectorId === sid);
+    const a1 = g1 && find('Admins', (a) => a.GeneralAdminId === g1.Id);
+    insert('AnnualObjectives', { SectorPlanId: planId, SectorId: sid, Title: 'رفع نسبة تبني الخدمات الرقمية إلى 90%', Description: 'تحسين تجربة المستخدم وأتمتة الخدمات الأكثر طلبًا.', OwnerUserId: coord, StrategicObjectiveId: so.objectiveId, StrategicKpiId: so.kpiId, Baseline: '75%', AnnualTarget: '90%', Achieved: '82%', MeasurementUnit: '%', Unit: '%', Polarity: 'ASC', Cumulative: 0, Formula: '(عدد المعاملات الرقمية ÷ إجمالي المعاملات) × 100', TargetRationale: 'مواكبة مستهدف التحول الرقمي الوطني.', Q1Target: '80%', Q2Target: '84%', Q3Target: '87%', Q4Target: '90%', GeneralAdminId: g1 ? g1.Id : null, AdminId: a1 ? a1.Id : null, DueDate: '2027-12-31', BusinessRationale: 'رفع رضا المستفيدين.', ExpectedImpact: 'تحسين مؤشر التحول الرقمي.', Status: 'DRAFT', Origin: 'SECTOR', IsDeleted: 0, CreatedBy: coord, CreatedAt: nowIso(), RowVersion: 1 });
+    const chId = insert('Challenges', { SectorPlanId: planId, SectorId: sid, Title: 'نقص الكوادر التقنية المتخصصة', Description: 'صعوبة استقطاب مطورين ذوي خبرة.', StrategicObjectiveId: so.objectiveId, Impact: 'تأخر تنفيذ المؤشرات.', RootCause: 'منافسة سوق العمل.', ProposedSolution: 'برنامج استقطاب وتأهيل.', SupportRequired: 'دعم التمكين المؤسسي', RequiresExecutiveDecision: 1, DiscussInOffsite: 0, Status: 'OPEN', IsDeleted: 0, CreatedBy: coord, CreatedAt: nowIso(), RowVersion: 1 });
     insert('ChallengeSectors', { ChallengeId: chId, SectorId: sid });
     insert('ChallengeSectors', { ChallengeId: chId, SectorId: sectors.CORP.id });
-    insert('Dependencies', { PlanningCycleId: cycleId, RequestingSectorId: sid, SupportingSectorId: sectors.TECH.id, Description: 'الحاجة لفريق تطوير لمنصة الخدمات الرقمية.', RequiredByDate: '2027-02-01', Status: 'PENDING', IsDeleted: 0, CreatedBy: owner, CreatedAt: nowIso(), RowVersion: 1 });
+    insert('Dependencies', { PlanningCycleId: cycleId, RequestingSectorId: sid, SupportingSectorId: sectors.TECH.id, Description: 'الحاجة لفريق دعم تقني.', RequiredByDate: '2027-02-01', Status: 'PENDING', IsDeleted: 0, CreatedBy: coord, CreatedAt: nowIso(), RowVersion: 1 });
   }
 
   // ---------- helpers ----------
@@ -189,10 +211,9 @@
 
   // entity CRUD config
   const ENT = {
-    objectives: { table: 'AnnualObjectives', type: 'AnnualObjective', scope: 'plan', fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'Baseline', 'AnnualTarget', 'MeasurementUnit', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status', 'Origin'], versioned: ['Title', 'AnnualTarget', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId'] },
-    initiatives: { table: 'Initiatives', type: 'Initiative', scope: 'plan', fields: ['AnnualObjectiveId', 'Name', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'StartDate', 'EndDate', 'ExpectedOutcome', 'Kpi', 'Target', 'BudgetEstimate', 'Priority', 'Dependency', 'Risk', 'SupportRequired', 'Status', 'DiscussInOffsite'], versioned: ['Name', 'Target', 'BudgetEstimate', 'Priority', 'EndDate', 'Status'] },
-    challenges: { table: 'Challenges', type: 'Challenge', scope: 'plan', fields: ['Title', 'Description', 'AnnualObjectiveId', 'InitiativeId', 'StrategicObjectiveId', 'Impact', 'RootCause', 'ProposedSolution', 'SupportRequired', 'RequiresExecutiveDecision', 'DiscussInOffsite', 'Status'], versioned: ['Title', 'Status', 'RequiresExecutiveDecision'] },
-    dependencies: { table: 'Dependencies', type: 'Dependency', scope: 'cycle', fields: ['PlanningCycleId', 'RequestingSectorId', 'SupportingSectorId', 'InitiativeId', 'Description', 'RequiredByDate', 'Status', 'Comment'], versioned: ['Status', 'RequiredByDate'] },
+    objectives: { table: 'AnnualObjectives', type: 'AnnualObjective', scope: 'plan', fields: ['Title', 'Description', 'OwnerUserId', 'StrategicObjectiveId', 'StrategicKpiId', 'Baseline', 'AnnualTarget', 'Achieved', 'MeasurementUnit', 'Unit', 'Polarity', 'Cumulative', 'Formula', 'TargetRationale', 'Q1Target', 'Q2Target', 'Q3Target', 'Q4Target', 'GeneralAdminId', 'AdminId', 'DueDate', 'BusinessRationale', 'ExpectedImpact', 'Status', 'Origin'], versioned: ['Title', 'AnnualTarget', 'Achieved', 'Baseline', 'DueDate', 'Status', 'StrategicObjectiveId', 'Unit', 'Polarity', 'Cumulative'] },
+    challenges: { table: 'Challenges', type: 'Challenge', scope: 'plan', fields: ['Title', 'Description', 'AnnualObjectiveId', 'StrategicObjectiveId', 'Impact', 'RootCause', 'ProposedSolution', 'SupportRequired', 'RequiresExecutiveDecision', 'DiscussInOffsite', 'Status'], versioned: ['Title', 'Status', 'RequiresExecutiveDecision'] },
+    dependencies: { table: 'Dependencies', type: 'Dependency', scope: 'cycle', fields: ['PlanningCycleId', 'RequestingSectorId', 'SupportingSectorId', 'Description', 'RequiredByDate', 'Status', 'Comment'], versioned: ['Status', 'RequiredByDate'] },
   };
   const pick = (data, fields) => { const o = {}; fields.forEach((f) => { if (data[f] !== undefined) o[f] = data[f]; }); return o; };
   function assertEditable(planId, user) {
@@ -226,7 +247,7 @@
 
     // ---- meta ----
     if (path === '/api/meta') return { roles: all('Roles'), permissions: all('Permissions'), sectors: where('Sectors', (s) => !s.IsDeleted), authMode: 'LOCAL', emailMode: 'LOG', environment: 'Demo' };
-    if (path === '/api/sectors') return { sectors: where('Sectors', (s) => !s.IsDeleted) };
+    if (path === '/api/sectors' && method === 'GET') return { sectors: where('Sectors', (s) => !s.IsDeleted) };
     if (path === '/api/users/lookup') { requireUser(); return { users: where('Users', (u) => u.IsActive).map((u) => ({ Id: u.Id, NameAr: u.NameAr, SectorId: u.SectorId })) }; }
 
     // ---- strategy ----
@@ -240,6 +261,9 @@
     if (path === '/api/strategy/pillars' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicPillars', { Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, Description: body.Description || null, SortOrder: body.SortOrder || 0, IsDeleted: 0 }); return find('StrategicPillars', (x) => x.Id === id); }
     if (path === '/api/strategy/objectives' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicObjectives', { PillarId: body.PillarId, Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, SortOrder: body.SortOrder || 0, IsDeleted: 0 }); return find('StrategicObjectives', (x) => x.Id === id); }
     if (path === '/api/strategy/kpis' && method === 'POST') { P('strategy.manage'); const id = insert('StrategicKPIs', { StrategicObjectiveId: body.StrategicObjectiveId, Code: body.Code || null, NameAr: body.NameAr, NameEn: body.NameEn || body.NameAr, MeasurementUnit: body.MeasurementUnit || null, IsDeleted: 0 }); return find('StrategicKPIs', (x) => x.Id === id); }
+    if (seg[0] === 'strategy' && seg[1] === 'pillars' && seg[2] && method === 'DELETE') { P('strategy.manage'); upd('StrategicPillars', Number(seg[2]), { IsDeleted: 1 }); where('StrategicObjectives', (o) => o.PillarId === Number(seg[2])).forEach((o) => { o.IsDeleted = 1; }); return { deleted: true }; }
+    if (seg[0] === 'strategy' && seg[1] === 'objectives' && seg[2] && method === 'DELETE') { P('strategy.manage'); upd('StrategicObjectives', Number(seg[2]), { IsDeleted: 1 }); return { deleted: true }; }
+    if (seg[0] === 'strategy' && seg[1] === 'kpis' && seg[2] && method === 'DELETE') { P('strategy.manage'); upd('StrategicKPIs', Number(seg[2]), { IsDeleted: 1 }); return { deleted: true }; }
 
     // ---- cycles ----
     if (path === '/api/cycles' && method === 'GET') return { cycles: where('PlanningCycles', (c) => !c.IsDeleted).sort((a, b) => b.Year - a.Year || b.Id - a.Id) };
@@ -365,6 +389,54 @@
     if (path === '/api/admin/reminders/run' && method === 'POST') { P('system.admin'); return { summary: runReminders() }; }
     if (path === '/api/admin/emails/flush' && method === 'POST') { P('system.admin'); where('EmailQueue', (e) => e.Status === 'PENDING').forEach((e) => { e.Status = 'SENT'; e.SentAt = nowIso(); }); return { ok: true }; }
 
+    // ---- settings (admin-controlled) ----
+    if (path === '/api/settings' && method === 'GET') { return { settings: SETTINGS }; }
+    if (path === '/api/settings' && method === 'PUT') {
+      P('system.admin');
+      if (body.maxReviewRounds !== undefined) SETTINGS.maxReviewRounds = Math.max(1, Number(body.maxReviewRounds) || 1);
+      if (Array.isArray(body.units)) SETTINGS.units = body.units.filter(Boolean);
+      if (Array.isArray(body.polarities)) SETTINGS.polarities = body.polarities;
+      if (Array.isArray(body.steps)) SETTINGS.steps = body.steps.filter(Boolean);
+      audit(user && user.id, 'SETTINGS', 'Settings', 0, null, body);
+      return { settings: SETTINGS };
+    }
+
+    // ---- org (sectors + two-level departments) ----
+    if (path === '/api/org' && method === 'GET') {
+      const sid = query.sectorId ? Number(query.sectorId) : null;
+      const generals = where('GeneralAdmins', (g) => !g.IsDeleted && (!sid || g.SectorId === sid));
+      const admins = where('Admins', (a) => !a.IsDeleted);
+      return { generals, admins };
+    }
+    if (path === '/api/org/general' && method === 'POST') { P('system.admin'); if (!body.SectorId || !body.NameAr) throw err(400, 'القطاع والاسم مطلوبان'); const id = insert('GeneralAdmins', { SectorId: Number(body.SectorId), NameAr: body.NameAr, IsDeleted: 0 }); return find('GeneralAdmins', (x) => x.Id === id); }
+    if (seg[0] === 'org' && seg[1] === 'general' && seg[2] && method === 'DELETE') { P('system.admin'); upd('GeneralAdmins', Number(seg[2]), { IsDeleted: 1 }); where('Admins', (a) => a.GeneralAdminId === Number(seg[2])).forEach((a) => { a.IsDeleted = 1; }); return { deleted: true }; }
+    if (path === '/api/org/admin' && method === 'POST') { P('system.admin'); if (!body.GeneralAdminId || !body.NameAr) throw err(400, 'الإدارة العامة والاسم مطلوبان'); const id = insert('Admins', { GeneralAdminId: Number(body.GeneralAdminId), NameAr: body.NameAr, IsDeleted: 0 }); return find('Admins', (x) => x.Id === id); }
+    if (seg[0] === 'org' && seg[1] === 'admin' && seg[2] && method === 'DELETE') { P('system.admin'); upd('Admins', Number(seg[2]), { IsDeleted: 1 }); return { deleted: true }; }
+
+    // ---- sectors add/delete ----
+    if (path === '/api/sectors' && method === 'POST') {
+      P('system.admin'); if (!body.Code || !body.NameAr) throw err(400, 'الرمز والاسم مطلوبان');
+      const id = insert('Sectors', { Code: body.Code, NameAr: body.NameAr, NameEn: body.NameEn || body.Code, IsDeleted: 0 });
+      const cid = latestCycleId();
+      if (cid) { insert('PlanningCycleSectors', { PlanningCycleId: cid, SectorId: id }); insert('SectorPlans', { PlanningCycleId: cid, SectorId: id, Status: 'DRAFT', CurrentRound: 0, CreatedAt: nowIso(), RowVersion: 1 }); }
+      audit(user && user.id, 'CREATE', 'Sector', id); return find('Sectors', (x) => x.Id === id);
+    }
+    if (seg[0] === 'sectors' && seg[1] && method === 'DELETE') { P('system.admin'); upd('Sectors', Number(seg[1]), { IsDeleted: 1 }); audit(user && user.id, 'DELETE', 'Sector', Number(seg[1])); return { deleted: true }; }
+
+    // ---- roles & permissions (full RBAC control) ----
+    if (path === '/api/admin/roles' && method === 'GET') {
+      P('system.admin');
+      const roles = all('Roles').map((r) => ({ Id: r.Id, Code: r.Code, NameAr: r.NameAr, permissions: where('RolePermissions', (rp) => rp.RoleId === r.Id).map((rp) => { const p = find('Permissions', (x) => x.Id === rp.PermissionId); return p && p.Code; }).filter(Boolean) }));
+      return { roles, permissions: all('Permissions') };
+    }
+    if (seg[0] === 'admin' && seg[1] === 'roles' && seg[3] === 'perm' && method === 'POST') {
+      P('system.admin'); const roleId = Number(seg[2]); const perm = find('Permissions', (p) => p.Code === body.code); if (!perm) throw err(404, 'صلاحية غير معروفة');
+      const existing = find('RolePermissions', (rp) => rp.RoleId === roleId && rp.PermissionId === perm.Id);
+      if (body.enabled && !existing) insert('RolePermissions', { RoleId: roleId, PermissionId: perm.Id });
+      if (!body.enabled && existing) { DB.RolePermissions = DB.RolePermissions.filter((rp) => !(rp.RoleId === roleId && rp.PermissionId === perm.Id)); }
+      audit(user && user.id, 'CHANGE_PERMISSION', 'Role', roleId, null, body); return { ok: true };
+    }
+
     throw err(404, 'المسار غير موجود');
   }
 
@@ -373,13 +445,44 @@
     const plan = find('SectorPlans', (p) => p.Id === planId); if (!plan) throw err(404, 'خطة القطاع غير موجودة');
     if (action === 'submit') { requirePerm(P('plan.submit'), 'plan.submit');
       if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن إرسال الخطة إلا وهي مسودة أو مُعادة');
-      if (where('AnnualObjectives', (o) => o.SectorPlanId === planId && !o.IsDeleted).length === 0) throw err(422, 'لا يمكن إرسال خطة بدون أهداف سنوية');
-      const round = plan.CurrentRound + 1; Object.assign(plan, { Status: 'SUBMITTED', CurrentRound: round, SubmittedAt: nowIso(), SubmittedBy: user.id, RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 });
+      if (where('AnnualObjectives', (o) => o.SectorPlanId === planId && !o.IsDeleted).length === 0) throw err(422, 'لا يمكن إرسال خطة بدون مؤشرات');
+      const round = plan.CurrentRound + 1;
+      if (round > SETTINGS.maxReviewRounds) throw err(422, 'تم بلوغ الحد المسموح لجولات المراجعة (' + SETTINGS.maxReviewRounds + ') — يتطلب قرارًا من الإدارة');
+      // clear per-indicator revision flags on (re)submission
+      where('AnnualObjectives', (o) => o.SectorPlanId === planId).forEach((o) => { o.NeedsRevision = 0; });
+      Object.assign(plan, { Status: 'SUBMITTED', CurrentRound: round, SubmittedAt: nowIso(), SubmittedBy: user.id, RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 });
       insert('ReviewRounds', { SectorPlanId: planId, RoundNumber: round, Status: 'OPEN', OpenedAt: nowIso() });
       audit(user.id, 'SUBMIT', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم إرسال الخطة للمراجعة (جولة ' + round + ')', null, user.id);
       const t = planningTeam(); emit('SUBMISSION', { recipients: t, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/review/' + planId }); t.forEach((r) => mkTask(r.Id, 'REVIEW', 'مراجعة خطة قطاع ' + sectorName(plan.SectorId), 'SectorPlan', planId, 'HIGH')); return plan; }
     if (action === 'start-review') { requirePerm(P('review.resolve'), 'review.resolve'); if (plan.Status !== 'SUBMITTED') throw err(409, 'الخطة ليست في حالة مُرسلة'); Object.assign(plan, { Status: 'UNDER_REVIEW', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REVIEW_START', 'SectorPlan', planId); timeline('SectorPlan', planId, 'بدأت المراجعة', null, user.id); return plan; }
-    if (action === 'return') { requirePerm(P('review.return'), 'review.return'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن إعادة الخطة في حالتها الحالية'); Object.assign(plan, { Status: 'RETURNED', RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); audit(user.id, 'RETURN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'أُعيدت الخطة للتعديل', body.reason, user.id); const su = sectorUsers(plan.SectorId); emit('RETURNED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); su.forEach((r) => mkTask(r.Id, 'MODIFY', 'تعديل خطة القطاع بناءً على الملاحظات', 'SectorPlan', planId, 'HIGH')); return plan; }
+    if (action === 'return') {
+      requirePerm(P('review.return'), 'review.return');
+      if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن إعادة الخطة في حالتها الحالية');
+      // Partial return: only the selected indicators are unlocked for the sector.
+      let ids = Array.isArray(body.objectiveIds) ? body.objectiveIds.map(Number) : [];
+      if (!ids.length) {
+        // default: indicators that carry unresolved comments
+        const flagged = new Set(where('ReviewComments', (rc) => rc.SectorPlanId === planId && !rc.IsDeleted && rc.EntityType === 'AnnualObjective' && ['OPEN', 'RESPONDED', 'DISPUTED'].includes(rc.Status)).map((rc) => rc.EntityId));
+        ids = [...flagged];
+      }
+      where('AnnualObjectives', (o) => o.SectorPlanId === planId).forEach((o) => { o.NeedsRevision = ids.includes(o.Id) ? 1 : 0; });
+      Object.assign(plan, { Status: 'RETURNED', RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 });
+      where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); });
+      audit(user.id, 'RETURN', 'SectorPlan', planId, null, { reason: body.reason, objectiveIds: ids });
+      timeline('SectorPlan', planId, 'أُعيدت المؤشرات المحددة للتعديل (' + ids.length + ')', body.reason, user.id);
+      const su = sectorUsers(plan.SectorId); emit('RETURNED', { recipients: su, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: '/#/myplan' });
+      su.forEach((r) => mkTask(r.Id, 'MODIFY', 'تعديل المؤشرات المطلوبة (' + ids.length + ')', 'SectorPlan', planId, 'HIGH'));
+      return plan;
+    }
+    if (action === 'recall') {
+      P('plan.view.all'); if (!['DRAFT', 'RETURNED', 'SUBMITTED'].includes(plan.Status)) throw err(409, 'لا يمكن سحب الخطة في حالتها الحالية');
+      let round = where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').sort((a, b) => b.RoundNumber - a.RoundNumber)[0];
+      if (!round) { const rn = plan.CurrentRound + 1; insert('ReviewRounds', { SectorPlanId: planId, RoundNumber: rn, Status: 'OPEN', OpenedAt: nowIso() }); Object.assign(plan, { CurrentRound: rn }); }
+      Object.assign(plan, { Status: 'UNDER_REVIEW', RaisedToOwner: 0, RowVersion: (plan.RowVersion || 1) + 1 });
+      audit(user.id, 'RECALL', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'سحب فريق التخطيط الخطة من القطاع للمراجعة', body.reason, user.id);
+      emit('SHARED', { recipients: sectorUsers(plan.SectorId), sendEmail: false, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) } });
+      return plan;
+    }
     if (action === 'approve') { requirePerm(P('plan.approve'), 'plan.approve'); if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) throw err(409, 'لا يمكن اعتماد خطة لم تُرسل للمراجعة'); const blocking = where('ReviewComments', (rc) => rc.SectorPlanId === planId && !rc.IsDeleted && ['OPEN', 'DISPUTED', 'ESCALATED'].includes(rc.Status)).length; if (blocking) throw err(422, 'لا يمكن الاعتماد وهناك ' + blocking + ' ملاحظة غير محلولة/مُصعّدة'); Object.assign(plan, { Status: 'APPROVED', ApprovedAt: nowIso(), ApprovedBy: user.id, RowVersion: (plan.RowVersion || 1) + 1 }); where('ReviewRounds', (r) => r.SectorPlanId === planId && r.Status === 'OPEN').forEach((r) => { r.Status = 'CLOSED'; r.ClosedAt = nowIso(); }); doneTasks('SectorPlan', planId); audit(user.id, 'APPROVE', 'SectorPlan', planId); timeline('SectorPlan', planId, 'تم اعتماد خطة القطاع', null, user.id); emit('APPROVAL', { recipients: sectorUsers(plan.SectorId), entityType: 'SectorPlan', entityId: planId, ctx: { subject: 'خطة قطاع ' + sectorName(plan.SectorId) }, link: '/#/plan/' + planId }); return plan; }
     if (action === 'reopen') { requirePerm(P('plan.approve'), 'plan.approve'); if (plan.Status !== 'APPROVED') throw err(409, 'لا يمكن إعادة الفتح إلا لخطة معتمدة'); Object.assign(plan, { Status: 'RETURNED', RowVersion: (plan.RowVersion || 1) + 1 }); audit(user.id, 'REOPEN', 'SectorPlan', planId, null, body.reason); timeline('SectorPlan', planId, 'إعادة فتح رسمية للخطة', body.reason, user.id); return plan; }
     if (action === 'raise') {
@@ -419,12 +522,18 @@
   // (plan.edit) OR by planning during preparation (strategy.manage).
   function entUser(name) { const u = requireUser(); if (name === 'objectives') { if (!u.permissions.includes('plan.edit') && !canPrepare(u)) throw err(403, 'لا تملك الصلاحية المطلوبة'); } else { requirePerm(u, 'plan.edit'); } return u; }
   // Access rule for an indicator (AnnualObjective) on a plan.
-  function assertObj(plan, user, mode, existingOrigin) {
+  // `before` is the existing row (for update/delete); null for create.
+  function assertObj(plan, user, mode, before) {
     if (!['DRAFT', 'RETURNED'].includes(plan.Status)) throw err(409, 'لا يمكن التعديل بعد إرسال الخطة (يجب إعادتها أولًا)');
     const owns = user.permissions.includes('plan.edit') && plan.SectorId === user.sectorId;
     const prep = canPrepare(user);
     if (!owns && !prep) throw err(403, 'لا تملك صلاحية التعديل على هذه الخطة');
-    if (mode === 'delete' && existingOrigin === 'PLANNING' && !prep) throw err(403, 'لا يمكن حذف مؤشر مُسند من فريق التخطيط — يمكنك تعبئة مستهدفه فقط.');
+    // Partial return: the sector may only touch the flagged indicators.
+    if (owns && !prep && plan.Status === 'RETURNED') {
+      if (mode === 'create') throw err(409, 'أثناء المعالجة عدّل المؤشرات المطلوبة فقط — لا يمكن إضافة مؤشرات جديدة الآن');
+      if (before && !before.NeedsRevision) throw err(403, 'هذا المؤشر ليس ضمن المطلوب تعديله في هذه الجولة');
+    }
+    if (mode === 'delete' && before && before.Origin === 'PLANNING' && !prep) throw err(403, 'لا يمكن حذف مؤشر مُسند من فريق التخطيط — يمكنك تعبئة مستهدفه فقط.');
     return { owns, prep };
   }
   function listEntity(name, query) { const c = ENT[name]; let rows = where(c.table, (r) => !r.IsDeleted); if (query.planId) rows = rows.filter((r) => r.SectorPlanId === Number(query.planId)); if (query.sectorId) rows = rows.filter((r) => r.SectorId === Number(query.sectorId)); if (query.cycleId && c.scope === 'cycle') rows = rows.filter((r) => r.PlanningCycleId === Number(query.cycleId)); if (query.status) rows = rows.filter((r) => r.Status === query.status); return rows.sort((a, b) => b.Id - a.Id); }
@@ -442,7 +551,7 @@
   }
   function updateEntity(name, id, data, user) {
     const c = ENT[name]; const before = getEntity(name, id);
-    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'update', before.Origin); else assertEditable(before.SectorPlanId, user); }
+    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'update', before); else assertEditable(before.SectorPlanId, user); }
     const payload = pick(data, c.fields); delete payload.Origin; if (Object.keys(payload).length === 0) return before;
     if (data.RowVersion !== undefined && before.RowVersion !== undefined && Number(data.RowVersion) !== before.RowVersion) throw err(409, 'تم تعديل العنصر من مستخدم آخر. حدّث الصفحة وأعد المحاولة.', 'CONCURRENCY');
     const snap = Object.assign({}, before); payload.UpdatedBy = user.id; payload.UpdatedAt = nowIso(); payload.RowVersion = (before.RowVersion || 1) + 1; upd(c.table, id, payload);
@@ -450,7 +559,7 @@
   }
   function deleteEntity(name, id, user) {
     const c = ENT[name]; const before = getEntity(name, id);
-    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'delete', before.Origin); else assertEditable(before.SectorPlanId, user); }
+    if (c.scope === 'plan') { const plan = find('SectorPlans', (p) => p.Id === before.SectorPlanId); if (name === 'objectives') assertObj(plan, user, 'delete', before); else assertEditable(before.SectorPlanId, user); }
     upd(c.table, id, { IsDeleted: 1, UpdatedBy: user.id, UpdatedAt: nowIso() }); audit(user.id, 'DELETE', c.type, id); timeline(c.type, id, 'تم الحذف', null, user.id); return { deleted: true };
   }
 
@@ -467,14 +576,13 @@
   function dashAlignment(P, query) {
     P('reports.view'); const cid = query.cycleId ? Number(query.cycleId) : latestCycleId();
     const objectives = where('StrategicObjectives', (o) => !o.IsDeleted).sort(byOrder).map((so) => {
-      const inits = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && i.StrategicObjectiveId === so.Id);
-      const annual = where('AnnualObjectives', (o) => !o.IsDeleted && spInCycle(o.SectorPlanId, cid) && o.StrategicObjectiveId === so.Id).length;
-      const secs = new Set(inits.map((i) => find('SectorPlans', (x) => x.Id === i.SectorPlanId).SectorId));
-      return Object.assign({}, so, { initiatives: inits.length, annualObjectives: annual, sectors: secs.size });
+      const inds = where('AnnualObjectives', (o) => !o.IsDeleted && spInCycle(o.SectorPlanId, cid) && o.StrategicObjectiveId === so.Id);
+      const secs = new Set(inds.map((i) => find('SectorPlans', (x) => x.Id === i.SectorPlanId).SectorId));
+      return Object.assign({}, so, { initiatives: inds.length, annualObjectives: inds.length, sectors: secs.size });
     });
-    const totalInit = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid)).length;
-    const aligned = where('Initiatives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && i.StrategicObjectiveId).length;
-    return { cycleId: cid, objectives, objectivesWithoutInitiatives: objectives.filter((r) => r.initiatives === 0), unalignedInitiatives: totalInit - aligned, alignmentPercentage: totalInit ? Math.round((aligned / totalInit) * 100) : 0 };
+    const total = where('AnnualObjectives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid)).length;
+    const aligned = where('AnnualObjectives', (i) => !i.IsDeleted && spInCycle(i.SectorPlanId, cid) && i.StrategicObjectiveId).length;
+    return { cycleId: cid, objectives, objectivesWithoutInitiatives: objectives.filter((r) => r.initiatives === 0), unalignedInitiatives: total - aligned, alignmentPercentage: total ? Math.round((aligned / total) * 100) : 0 };
   }
   function offsiteView(cid) {
     return { cycleId: cid, topics: where('OffsiteTopics', (o) => o.PlanningCycleId === cid).sort((a, b) => a.Id - b.Id).map((o) => Object.assign({}, o, { SectorName: o.SectorId ? sectorName(o.SectorId) : null, ActionOwnerName: o.ActionOwnerUserId ? uname(o.ActionOwnerUserId) : null })), flaggedInitiatives: where('Initiatives', (i) => !i.IsDeleted && i.DiscussInOffsite && spInCycle(i.SectorPlanId, cid)).map((i) => Object.assign({}, i, { SectorName: sectorName(i.SectorId) })), flaggedChallenges: where('Challenges', (c) => !c.IsDeleted && c.DiscussInOffsite && spInCycle(c.SectorPlanId, cid)).map((c) => Object.assign({}, c, { SectorName: sectorName(c.SectorId) })), decisions: where('DecisionCases', (d) => d.PlanningCycleId === cid).map((d) => Object.assign({}, d, { SectorName: sectorName(d.SectorId) })) };

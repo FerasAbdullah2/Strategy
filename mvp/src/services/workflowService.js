@@ -13,6 +13,7 @@
 const db = require('../db/db');
 const audit = require('./auditService');
 const notify = require('./notificationService');
+const settings = require('./settingsService');
 const { HttpError } = require('../lib/http');
 
 // ---- Recipient helpers ---------------------------------------------
@@ -66,9 +67,12 @@ function submitPlan(planId, actor, ip) {
     'SELECT COUNT(*) AS n FROM AnnualObjectives WHERE SectorPlanId = ? AND IsDeleted = 0',
     [planId]
   ).n;
-  if (objCount === 0) throw new HttpError(422, 'لا يمكن إرسال خطة بدون أهداف سنوية');
+  if (objCount === 0) throw new HttpError(422, 'لا يمكن إرسال خطة بدون مؤشرات');
 
   const round = plan.CurrentRound + 1;
+  const maxRounds = settings.get('maxReviewRounds');
+  if (round > maxRounds) throw new HttpError(422, `تم بلوغ الحد المسموح لجولات المراجعة (${maxRounds}) — يتطلب قرارًا من الإدارة`);
+  db.run('UPDATE AnnualObjectives SET NeedsRevision = 0 WHERE SectorPlanId = ?', [planId]);
   db.transaction(() => {
     db.update('SectorPlans', planId, {
       Status: 'SUBMITTED',
@@ -109,22 +113,51 @@ function startReview(planId, actor, ip) {
   return db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
 }
 
-/** Planning returns the plan to the sector for modification (section 23). */
-function returnPlan(planId, actor, ip, reason) {
+/** Partial return: only the selected indicators are unlocked for the sector. */
+function returnPlan(planId, actor, ip, reason, objectiveIds) {
   const plan = requirePlan(planId);
   if (!['SUBMITTED', 'UNDER_REVIEW'].includes(plan.Status)) {
     throw new HttpError(409, 'لا يمكن إعادة الخطة في حالتها الحالية');
   }
+  let ids = Array.isArray(objectiveIds) ? objectiveIds.map(Number) : [];
+  if (!ids.length) {
+    ids = db.all(
+      `SELECT DISTINCT EntityId AS id FROM ReviewComments
+        WHERE SectorPlanId=? AND IsDeleted=0 AND EntityType='AnnualObjective' AND Status IN ('OPEN','RESPONDED','DISPUTED')`,
+      [planId]
+    ).map((r) => r.id);
+  }
   db.transaction(() => {
+    db.run('UPDATE AnnualObjectives SET NeedsRevision = 0 WHERE SectorPlanId = ?', [planId]);
+    ids.forEach((oid) => db.run('UPDATE AnnualObjectives SET NeedsRevision = 1 WHERE Id = ? AND SectorPlanId = ?', [oid, planId]));
     db.update('SectorPlans', planId, { Status: 'RETURNED', RaisedToOwner: 0, UpdatedAt: new Date().toISOString(), UpdatedBy: actor.id, RowVersion: plan.RowVersion + 1 });
     db.run(`UPDATE ReviewRounds SET Status='CLOSED', ClosedAt=datetime('now') WHERE SectorPlanId=? AND Status='OPEN'`, [planId]);
   });
-  audit.log({ userId: actor.id, action: 'RETURN', entityType: 'SectorPlan', entityId: planId, newValue: reason, ip });
-  audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: 'أُعيدت الخطة للتعديل', detail: reason, userId: actor.id });
+  audit.log({ userId: actor.id, action: 'RETURN', entityType: 'SectorPlan', entityId: planId, newValue: { reason, objectiveIds: ids }, ip });
+  audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: `أُعيد ${ids.length} مؤشر للتعديل`, detail: reason, userId: actor.id });
 
   const recips = sectorUsers(plan.SectorId);
-  notify.emit('RETURNED', { recipients: recips, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: `/#/plan/${planId}` });
-  recips.forEach((r) => notify.createTask({ userId: r.Id, type: 'MODIFY', title: 'تعديل خطة القطاع بناءً على الملاحظات', entityType: 'SectorPlan', entityId: planId, priority: 'HIGH' }));
+  notify.emit('RETURNED', { recipients: recips, entityType: 'SectorPlan', entityId: planId, ctx: { sectorName: sectorName(plan.SectorId) }, link: `/#/myplan` });
+  recips.forEach((r) => notify.createTask({ userId: r.Id, type: 'MODIFY', title: `تعديل المؤشرات المطلوبة (${ids.length})`, entityType: 'SectorPlan', entityId: planId, priority: 'HIGH' }));
+  return db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
+}
+
+/** Planning recalls a plan that is sitting with the sector, into review. */
+function recallPlan(planId, actor, ip, reason) {
+  const plan = requirePlan(planId);
+  if (!['DRAFT', 'RETURNED', 'SUBMITTED'].includes(plan.Status)) throw new HttpError(409, 'لا يمكن سحب الخطة في حالتها الحالية');
+  db.transaction(() => {
+    const open = db.one(`SELECT * FROM ReviewRounds WHERE SectorPlanId=? AND Status='OPEN' ORDER BY RoundNumber DESC LIMIT 1`, [planId]);
+    let rv = plan.RowVersion;
+    if (!open) {
+      const rn = plan.CurrentRound + 1;
+      db.insert('ReviewRounds', { SectorPlanId: planId, RoundNumber: rn, Status: 'OPEN' });
+      db.update('SectorPlans', planId, { CurrentRound: rn });
+    }
+    db.update('SectorPlans', planId, { Status: 'UNDER_REVIEW', RaisedToOwner: 0, UpdatedAt: new Date().toISOString(), UpdatedBy: actor.id, RowVersion: rv + 1 });
+  });
+  audit.log({ userId: actor.id, action: 'RECALL', entityType: 'SectorPlan', entityId: planId, newValue: reason, ip });
+  audit.timeline({ entityType: 'SectorPlan', entityId: planId, event: 'سحب فريق التخطيط الخطة من القطاع للمراجعة', detail: reason, userId: actor.id });
   return db.one('SELECT * FROM SectorPlans WHERE Id = ?', [planId]);
 }
 
@@ -322,7 +355,7 @@ function shortEntity(entityType, entityId) {
 }
 
 module.exports = {
-  submitPlan, startReview, returnPlan, approvePlan, reopenPlan, raisePlan, sharePlan,
+  submitPlan, startReview, returnPlan, recallPlan, approvePlan, reopenPlan, raisePlan, sharePlan,
   addComment, respondComment, setCommentStatus,
   escalateComment, decide,
   planningTeam, executives, sectorUsers, sectorOwners,

@@ -15,6 +15,7 @@ const notify = require('../services/notificationService');
 const audit = require('../services/auditService');
 const reminder = require('../services/reminderJob');
 const email = require('../services/emailService');
+const settings = require('../services/settingsService');
 const rbac = require('../lib/rbac');
 const entities = require('./entities');
 const { HttpError } = require('../lib/http');
@@ -195,6 +196,85 @@ on('POST', '/api/strategy/kpis', { permission: 'strategy.manage' }, async (ctx) 
   const id = db.insert('StrategicKPIs', { StrategicObjectiveId: b.StrategicObjectiveId, Code: b.Code || null, NameAr: b.NameAr, NameEn: b.NameEn || b.NameAr, MeasurementUnit: b.MeasurementUnit || null });
   return db.one('SELECT * FROM StrategicKPIs WHERE Id=?', [id]);
 });
+on('DELETE', '/api/strategy/pillars/:id', { permission: 'strategy.manage' }, async (ctx) => {
+  const id = Number(ctx.params.id);
+  db.update('StrategicPillars', id, { IsDeleted: 1 });
+  db.run('UPDATE StrategicObjectives SET IsDeleted=1 WHERE PillarId=?', [id]);
+  return { deleted: true };
+});
+on('DELETE', '/api/strategy/objectives/:id', { permission: 'strategy.manage' }, async (ctx) => { db.update('StrategicObjectives', Number(ctx.params.id), { IsDeleted: 1 }); return { deleted: true }; });
+on('DELETE', '/api/strategy/kpis/:id', { permission: 'strategy.manage' }, async (ctx) => { db.update('StrategicKPIs', Number(ctx.params.id), { IsDeleted: 1 }); return { deleted: true }; });
+
+// ==================== SETTINGS (admin-controlled) ====================
+on('GET', '/api/settings', async () => ({ settings: settings.all() }));
+on('PUT', '/api/settings', { permission: 'system.admin' }, async (ctx) => {
+  const b = ctx.body || {};
+  if (b.maxReviewRounds !== undefined) settings.set('maxReviewRounds', Math.max(1, Number(b.maxReviewRounds) || 1));
+  if (Array.isArray(b.units)) settings.set('units', b.units.filter(Boolean));
+  if (Array.isArray(b.polarities)) settings.set('polarities', b.polarities);
+  if (Array.isArray(b.steps)) settings.set('steps', b.steps.filter(Boolean));
+  audit.log({ userId: ctx.user.id, action: 'SETTINGS', entityType: 'Settings', entityId: 0, newValue: b, ip: ctx.ip });
+  return { settings: settings.all() };
+});
+
+// ==================== ORG (two-level departments) ====================
+on('GET', '/api/org', async (ctx) => {
+  const sid = ctx.query.sectorId ? Number(ctx.query.sectorId) : null;
+  const generals = sid
+    ? db.all('SELECT * FROM GeneralAdmins WHERE IsDeleted=0 AND SectorId=?', [sid])
+    : db.all('SELECT * FROM GeneralAdmins WHERE IsDeleted=0');
+  const admins = db.all('SELECT * FROM Admins WHERE IsDeleted=0');
+  return { generals, admins };
+});
+on('POST', '/api/org/general', { permission: 'system.admin' }, async (ctx) => {
+  const b = ctx.body || {}; if (!b.SectorId || !b.NameAr) throw new HttpError(400, 'القطاع والاسم مطلوبان');
+  const id = db.insert('GeneralAdmins', { SectorId: Number(b.SectorId), NameAr: b.NameAr, IsDeleted: 0 });
+  return db.one('SELECT * FROM GeneralAdmins WHERE Id=?', [id]);
+});
+on('DELETE', '/api/org/general/:id', { permission: 'system.admin' }, async (ctx) => {
+  const id = Number(ctx.params.id); db.update('GeneralAdmins', id, { IsDeleted: 1 });
+  db.run('UPDATE Admins SET IsDeleted=1 WHERE GeneralAdminId=?', [id]); return { deleted: true };
+});
+on('POST', '/api/org/admin', { permission: 'system.admin' }, async (ctx) => {
+  const b = ctx.body || {}; if (!b.GeneralAdminId || !b.NameAr) throw new HttpError(400, 'الإدارة العامة والاسم مطلوبان');
+  const id = db.insert('Admins', { GeneralAdminId: Number(b.GeneralAdminId), NameAr: b.NameAr, IsDeleted: 0 });
+  return db.one('SELECT * FROM Admins WHERE Id=?', [id]);
+});
+on('DELETE', '/api/org/admin/:id', { permission: 'system.admin' }, async (ctx) => { db.update('Admins', Number(ctx.params.id), { IsDeleted: 1 }); return { deleted: true }; });
+
+// ==================== SECTORS (add / delete) ====================
+on('POST', '/api/sectors', { permission: 'system.admin' }, async (ctx) => {
+  const b = ctx.body || {}; if (!b.Code || !b.NameAr) throw new HttpError(400, 'الرمز والاسم مطلوبان');
+  const id = db.insert('Sectors', { Code: b.Code, NameAr: b.NameAr, NameEn: b.NameEn || b.Code, IsDeleted: 0 });
+  const cyc = db.one('SELECT Id FROM PlanningCycles WHERE IsDeleted=0 ORDER BY Year DESC, Id DESC LIMIT 1');
+  if (cyc) { db.insert('PlanningCycleSectors', { PlanningCycleId: cyc.Id, SectorId: id }); db.insert('SectorPlans', { PlanningCycleId: cyc.Id, SectorId: id, Status: 'DRAFT' }); }
+  audit.log({ userId: ctx.user.id, action: 'CREATE', entityType: 'Sector', entityId: id, ip: ctx.ip });
+  return db.one('SELECT * FROM Sectors WHERE Id=?', [id]);
+});
+on('DELETE', '/api/sectors/:id', { permission: 'system.admin' }, async (ctx) => {
+  db.update('Sectors', Number(ctx.params.id), { IsDeleted: 1 });
+  audit.log({ userId: ctx.user.id, action: 'DELETE', entityType: 'Sector', entityId: Number(ctx.params.id), ip: ctx.ip });
+  return { deleted: true };
+});
+
+// ==================== ROLES & PERMISSIONS (full RBAC control) =========
+on('GET', '/api/admin/roles', { permission: 'system.admin' }, async () => {
+  const roles = db.all('SELECT Id, Code, NameAr FROM Roles ORDER BY Id').map((r) => ({
+    ...r,
+    permissions: db.all('SELECT p.Code AS c FROM RolePermissions rp JOIN Permissions p ON p.Id=rp.PermissionId WHERE rp.RoleId=?', [r.Id]).map((x) => x.c),
+  }));
+  return { roles, permissions: db.all('SELECT Id, Code, NameAr, Category FROM Permissions ORDER BY Category, Id') };
+});
+on('POST', '/api/admin/roles/:id/perm', { permission: 'system.admin' }, async (ctx) => {
+  const roleId = Number(ctx.params.id); const b = ctx.body || {};
+  const perm = db.one('SELECT Id FROM Permissions WHERE Code=?', [b.code]);
+  if (!perm) throw new HttpError(404, 'صلاحية غير معروفة');
+  const exists = db.one('SELECT 1 AS x FROM RolePermissions WHERE RoleId=? AND PermissionId=?', [roleId, perm.Id]);
+  if (b.enabled && !exists) db.run('INSERT INTO RolePermissions (RoleId, PermissionId) VALUES (?, ?)', [roleId, perm.Id]);
+  if (!b.enabled && exists) db.run('DELETE FROM RolePermissions WHERE RoleId=? AND PermissionId=?', [roleId, perm.Id]);
+  audit.log({ userId: ctx.user.id, action: 'CHANGE_PERMISSION', entityType: 'Role', entityId: roleId, newValue: b, ip: ctx.ip });
+  return { ok: true };
+});
 
 // ==================== SECTOR PLAN WORKSPACE ====================
 on('GET', '/api/plans/:id', async (ctx) => {
@@ -248,7 +328,9 @@ on('POST', '/api/plans/:id/submit', { permission: 'plan.submit' }, async (ctx) =
 on('POST', '/api/plans/:id/start-review', { permission: 'review.resolve' }, async (ctx) =>
   workflow.startReview(Number(ctx.params.id), ctx.user, ctx.ip));
 on('POST', '/api/plans/:id/return', { permission: 'review.return' }, async (ctx) =>
-  workflow.returnPlan(Number(ctx.params.id), ctx.user, ctx.ip, ctx.body && ctx.body.reason));
+  workflow.returnPlan(Number(ctx.params.id), ctx.user, ctx.ip, ctx.body && ctx.body.reason, ctx.body && ctx.body.objectiveIds));
+on('POST', '/api/plans/:id/recall', { permission: 'plan.view.all' }, async (ctx) =>
+  workflow.recallPlan(Number(ctx.params.id), ctx.user, ctx.ip, ctx.body && ctx.body.reason));
 on('POST', '/api/plans/:id/approve', { permission: 'plan.approve' }, async (ctx) =>
   workflow.approvePlan(Number(ctx.params.id), ctx.user, ctx.ip));
 on('POST', '/api/plans/:id/reopen', { permission: 'plan.approve' }, async (ctx) =>
